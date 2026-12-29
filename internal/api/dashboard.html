@@ -3,228 +3,310 @@
 <head>
 <meta charset="utf-8">
 <title>두레 미니 오케스트레이터</title>
-<meta name="claude:search" content="서버가 죽으면 되살리고 끊김 없이 배포하는 작은 오케스트레이터 '두레'의 관제 화면. 서버는 논 한 배미로, 요청은 물길로 보인다. 버튼으로 서버 죽이기, 멈추기, 배포, 자동 되돌리기를 골라 볼 수 있다. 미니 쿠버네티스, 무중단 배포 데모, DevOps 포트폴리오.">
+<meta name="claude:search" content="서버가 죽으면 되살리고 끊김 없이 배포하는 작은 오케스트레이터 '두레'의 관제 화면. 물을 댄 논이 서버, 물길을 흐르는 물방울이 요청이다. 일곱 가지 실험을 골라 재생하며 복구 시간과 실패 수를 비교한다. 미니 쿠버네티스, 무중단 배포 데모, DevOps 포트폴리오.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
+<meta name="theme-color" content="#f5f8f2" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#101c16" media="(prefers-color-scheme:dark)">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
+/* 색은 뜻으로만 쓴다. 논의 색은 상태, 깃발 색은 버전, 빨강은 실패와 고장 내기. */
 :root{color-scheme:light dark;
---bg:light-dark(#fbfaf4,#0c1a15);--ink:light-dark(#14231c,#eaf1e6);--soft:light-dark(#51635a,#a3b8ac);--line:light-dark(#d5dccb,#284438);
---field:light-dark(#123f2f,#10362a);--onfield:#f3f6e6;--water:#7cc4dc;--soil:light-dark(#0c3024,#0a281e);
---red:light-dark(#c9341a,#ff7a5c);--panel:light-dark(#eef0e1,#142a21)}
+--bg:light-dark(#f5f8f2,#101c16);--panel:light-dark(#fff,#182821);--ink:light-dark(#14231a,#e9f1e8);--soft:light-dark(#4d6054,#a9bcae);
+--line:light-dark(#d2dccf,#30463a);--hover:light-dark(#e8efe3,#22372d);--focus:light-dark(#0b6a8c,#7fd0ea);
+--red:light-dark(#b42a12,#ff8d72);--ok:light-dark(#1d6b34,#83d495);
+--grass:light-dark(#86ab5a,#21402b);--bund:light-dark(#6d9145,#2d5538);--flood:light-dark(#b9dfe4,#1b4b57);--rice:light-dark(#2c7a35,#79c981);
+--canal:light-dark(#3f9fc4,#2f86a8);--dry:light-dark(#a98258,#5b4431);--crack:light-dark(#6f4f31,#2e2118);--murk:light-dark(#b5ad97,#4a473c);--ripe:light-dark(#b99c3c,#a9924a);--drop:light-dark(#fff,#dff6ff);
+--r:10px;--s:cubic-bezier(.2,.8,.3,1)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:break-word}
-.in{max-width:1120px;margin:auto;padding-inline:max(16px,4vw)}
-h1{font-size:clamp(30px,6.4vw,50px);line-height:1.15;margin:0;font-weight:700;text-wrap:balance}
-h2{font-size:clamp(23px,3.6vw,32px);line-height:1.25;margin:0 0 14px;text-wrap:balance}
-h3{font-size:18px;margin:0 0 4px}p{margin:0 0 12px;max-width:66ch}
-button{font:inherit;color:inherit;min-height:44px;cursor:pointer}
-:focus-visible{outline:3px solid var(--water);outline-offset:2px}
-[hidden]{display:none!important}.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:break-word;-webkit-tap-highlight-color:transparent}
+.in{max-width:1280px;margin:auto;padding-inline:max(16px,3vw,env(safe-area-inset-left))}
+h1,h2,h3,p{margin:0}h1,h2,h3{text-wrap:balance;line-height:1.3}
+h2{font-size:clamp(22px,3vw,30px);font-weight:750}h3{font-size:18px;font-weight:700}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+.btn{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font-weight:600;transition:background .15s,transform .1s}
+.btn:hover{background:var(--hover)}.btn:active{transform:scale(.97)}.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.btn.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}.btn.hot{color:var(--red)}
+.btn[aria-busy=true]{opacity:.6;cursor:progress}
+a{color:var(--focus);font-weight:600}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;background:var(--panel);padding:10px 14px;z-index:9}
+.num{font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+svg.ic{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<svg hidden aria-hidden="true">
+<symbol id="i-ready" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 5"/></symbol>
+<symbol id="i-starting" viewBox="0 0 16 16"><path d="M8 13.5V8M8 8C8 5 6 3.5 3 3.5 3 6.500 5 8 8 8zM8 9.500c0-2.500 2-4 5-4 0 2.500-2 4-5 4z"/></symbol>
+<symbol id="i-dead" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+<symbol id="i-unready" viewBox="0 0 16 16"><path d="M5.500 3.500v9M10.500 3.500v9"/></symbol>
+<symbol id="i-stopping" viewBox="0 0 16 16"><path d="M8 3v9M4 8.500L8 12.500l4-4"/></symbol>
+<symbol id="i-gone" viewBox="0 0 16 16"><path d="M8 3v9M4 8.500L8 12.500l4-4"/></symbol>
+<symbol id="i-play" viewBox="0 0 16 16"><path d="M5 3l8 5-8 5z" fill="currentColor"/></symbol>
+<symbol id="i-pause" viewBox="0 0 16 16"><path d="M5.500 3.500v9M10.500 3.500v9"/></symbol>
+<symbol id="i-prev" viewBox="0 0 16 16"><path d="M12 3L6 8l6 5zM4 3v10"/></symbol>
+<symbol id="i-next" viewBox="0 0 16 16"><path d="M4 3l6 5-6 5zM12 3v10"/></symbol>
+</svg>
+<a class="skip" href="#panel">실험 목록으로 건너뛰기</a>
 <style>
-header{background:var(--field);color:var(--onfield);padding-block:22px 0}
-header p{color:#c7d8c4;margin:10px 0 0}
-.name{font-weight:600;margin:0 0 6px;color:#c7d8c4}
-.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:18px}
-.nums div{border-top:1px solid #ffffff38;padding-top:8px}
-.nums b{display:block;font-size:clamp(22px,5vw,36px);line-height:1.1;font-variant-numeric:tabular-nums}
-.nums span{font-size:13px;color:#c7d8c4}
-.nums .bad b{color:#ffb09c}
-.svcs{display:flex;gap:8px;margin-top:14px}
-.svcs button{border:1px solid #ffffff55;background:none;border-radius:6px;padding:0 14px}.svcs [aria-pressed=true]{background:var(--onfield);color:#123f2f}
-#stage{position:relative;margin-top:18px;padding-bottom:20px}
-#flow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.gate{width:132px;margin:0 auto 20px;text-align:center;background:var(--water);color:#0b2f3d;border-radius:4px;font-weight:600;font-size:14px;line-height:34px;position:relative}
-#plots{display:grid;grid-template-columns:1fr 1fr;gap:12px 64px;position:relative}
-.plot{height:84px;border:0;border-radius:4px;padding:8px 10px;text-align:left;position:relative;overflow:hidden;background:var(--soil);color:#fff;display:block;width:100%;line-height:1.3}
-.plot.empty{background:none;box-shadow:inset 0 0 0 1px #ffffff1c;cursor:default}
-.plot b{position:relative;font-size:16px}.plot span{position:relative;display:block;font-size:13px}
-.plot i{position:absolute;inset:0;background:repeating-linear-gradient(90deg,#0000 0 9px,#ffffff2b 9px 11px);mask:repeating-linear-gradient(#000 0 7px,#0000 7px 13px)}
-.starting{background:#33708a}.starting i{opacity:.25}
-.ready{background:var(--c)}.unready{background:#77695a}.stopping,.gone{background:#41655a}.gone i{opacity:.3}.empty i{display:none}
-.dead{background:#6b4a35;animation:hit .35s}
-.dead i{background:linear-gradient(62deg,#0000 48%,#2e1b10 49% 51%,#0000 52%),linear-gradient(118deg,#0000 38%,#2e1b10 39% 41%,#0000 42%),linear-gradient(20deg,#0000 60%,#2e1b10 61% 62%,#0000 63%);background-size:170px 100%;background-repeat:no-repeat;background-position:right;mask:none}
-.bad.ready,.bad.stopping{background:#a5341d;opacity:1}
-@keyframes hit{0%{transform:translateX(-5px)}35%{transform:translateX(5px)}70%{transform:translateX(-3px)}}
-@media(max-width:480px){#plots{gap:10px 40px}.plot{padding:7px 8px}}
+header{border-bottom:1px solid var(--line);background:var(--panel)}
+header .in{display:flex;align-items:center;gap:10px;min-height:56px}
+.logo{display:flex;align-items:center;gap:8px;font-weight:800;font-size:19px}
+.logo svg{width:22px;height:26px}
+header .sub{color:var(--soft);font-size:15px;flex:1}
+.svcs{display:flex;gap:6px;overflow-x:auto}.svcs [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.top{padding-block:20px 14px;display:grid;gap:6px}
+.top h1{font-size:clamp(25px,3.6vw,38px);font-weight:800;line-height:1.2}
+.top p{color:var(--soft);max-width:92ch}
+.shell{display:grid;gap:14px;grid-template-areas:"kpi" "stage" "say" "time" "panel" "log"}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r)}
+.kpi{grid-area:kpi;display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:6px 14px;margin:0}
+.kpi div{display:flex;flex-direction:column-reverse}
+.kpi dd{margin:0;font-size:clamp(20px,3vw,28px);font-weight:750;line-height:1.2}
+.kpi dt{font-size:14px;color:var(--soft)}
+.kpi .bad dd{color:var(--red)}
+#stage{grid-area:stage;position:relative;border-radius:var(--r);overflow:hidden;background:var(--grass);padding:14px 14px 18px;transition:opacity .2s}
+#stage.off{opacity:.45}
+#field{position:absolute;inset:0;width:100%;height:100%}
+.gate{position:relative;width:max-content;min-width:124px;margin:0 auto 18px;padding:0 14px;text-align:center;background:var(--ink);color:var(--bg);border-radius:6px;font-weight:700;font-size:15px;line-height:34px}
+#plots{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:14px 60px}
+.plot{height:96px;border:0;background:none;padding:8px;display:flex;align-items:flex-end;text-align:left;border-radius:14px}
+.plot:disabled{cursor:default;color:inherit}.plot:not(:disabled):hover .sign{background:var(--hover)}
+.sign{background:var(--panel);color:var(--ink);border-radius:6px;padding:4px 8px 5px;font-size:14px;line-height:1.35;max-width:100%}
+.sign b{display:flex;align-items:center;gap:5px;font-weight:700}
+.sign span{display:flex;align-items:center;gap:4px}
+.sign .flag{width:13px;height:14px;flex:none}
+.sign.ready .st{color:var(--ok)}.sign.dead .st,.sign.unready .st,.sign.bad .st{color:var(--red)}
+.plot.empty{visibility:hidden}
+@media(max-width:480px){#toggle span{display:none}#plots{gap:12px 38px}.plot{padding:6px}.sign{padding:3px 6px 4px;font-size:13px}}
+.say{grid-area:say;min-height:7.6em}.say h2{font-size:20px}.say p{color:var(--soft);margin-top:4px;max-width:62ch}
+.say .res{color:var(--ink);font-weight:650;display:flex;gap:6px;align-items:center}.say .res svg{color:var(--ok)}
+.time{grid-area:time}
+#chart{display:block;width:100%;height:112px}#chart text{font-size:13px;fill:var(--soft)}
+#seek{width:100%;height:32px;margin:-6px 0 0;accent-color:var(--focus);display:block}
+.cap{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--soft)}.cap span{display:flex;align-items:center;gap:6px}
+.cap i{width:14px;height:10px;border-radius:2px;background:var(--flood);border-top:2px solid var(--ok)}.cap i.t{height:0;border:0;border-top:2px dashed var(--ink);background:none;border-radius:0}.cap i.f{background:var(--red);border:0;width:5px}
+.panel{grid-area:panel;padding:6px;align-self:start}
+.panel>h2{font-size:17px;padding:10px 10px 6px}
+.exps{list-style:none;margin:0;padding:0}
+.exps button{width:100%;min-height:52px;border:0;background:none;border-radius:7px;padding:6px 10px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:center;text-align:left;transition:background .15s}
+.exps button:hover{background:var(--hover)}
+.exps b{font-weight:650}.exps small{font-size:14px;color:var(--soft)}.exps .t{font-weight:700;text-align:right}.exps .bad{color:var(--red)}
+.exps .f{text-align:right}
+.exps [aria-current=true]{background:var(--ink);color:var(--bg)}.exps [aria-current=true] small,.exps [aria-current=true] .bad{color:inherit}
+.group{padding:8px 10px 12px;border-top:1px solid var(--line)}.group h3{font-size:15px;margin-bottom:8px}.group div{display:flex;flex-wrap:wrap;gap:8px}.group p{font-size:14px;color:var(--soft);margin-top:8px}
+.log{grid-area:log;margin-top:14px}
+.log h2{font-size:20px;margin-bottom:6px}
+.log ol{list-style:none;margin:0;padding:0;font-size:15px}
+.log li{display:grid;grid-template-columns:auto 16px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+.log time,.log .n{color:var(--soft)}.log .hot{color:var(--red)}.log .good{color:var(--ok)}
+.bar{position:sticky;bottom:0;z-index:5;background:var(--panel);border-top:1px solid var(--line);padding-block:8px max(8px,env(safe-area-inset-bottom));margin-top:18px}
+.bar .in{display:flex;align-items:center;gap:8px}
+.bar .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;padding:0 12px}
+.bar .now{flex:1;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .now small{display:block;font-weight:400;color:var(--soft);font-size:13px;line-height:1.2}
+html{scroll-padding:16px 0 84px}
+@media(min-width:1000px){
+.shell{grid-template-columns:minmax(0,1fr) 372px;grid-template-rows:auto auto auto auto;gap:14px 24px;grid-template-areas:"kpi panel" "stage panel" "time panel" "log log"}
+.say{grid-area:auto;min-height:9.2em;padding:12px 10px 8px;border-top:1px solid var(--line);margin-top:6px}
+#chart{height:104px}.plot{height:80px}#plots{gap:12px 84px}.gate{margin-bottom:12px}.exps button{min-height:48px;padding-block:4px}.exps b,.exps small{line-height:1.35}.panel .say h2{display:none}.panel .say{min-height:7.6em}.top{padding-block:16px 10px}
+}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);width:min(560px,calc(100vw - 32px));padding:18px;overscroll-behavior:contain}
+dialog::backdrop{background:#0b1510a8}
+dialog dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:10px 0}dialog dt{color:var(--soft)}dialog dd{margin:0}
+dialog pre{overflow:auto;max-height:200px;background:var(--bg);border-radius:6px;padding:10px;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+dialog .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));translate:-50% 0;max-width:calc(100vw - 32px);background:var(--ink);color:var(--bg);border-radius:8px;padding:10px 16px;font-weight:600;opacity:0;transform:translateY(10px);transition:opacity .2s,transform .2s var(--s);pointer-events:none;z-index:8}
+#toast.on{opacity:1;transform:none}#toast.err{background:var(--red);color:var(--panel)}
+.first{padding:18px;grid-area:stage}.first pre{background:var(--bg);padding:12px;border-radius:6px;overflow-x:auto}
 </style>
 <header><div class="in">
-  <p class="name" id="kicker">두레 관제 화면</p>
-  <h1 id="title">연결하는 중</h1>
-  <p id="lead"></p>
+  <div class="logo" translate="no"><svg viewBox="0 0 22 26" aria-hidden="true"><path d="M3 1v24" stroke="currentColor" stroke-width="2.500" stroke-linecap="round"/><path d="M4 2.500h16l-4 5 4 5H4z" fill="var(--canal)"/></svg>두레</div>
+  <span class="sub" id="kicker">관제 화면</span>
   <div class="svcs" id="svcs" hidden></div>
-  <div class="nums">
-    <div><b id="nTotal">0</b><span>처리한 요청</span></div>
-    <div id="boxFail"><b id="nFail">0</b><span>실패</span></div>
-    <div><b id="nReady">0/0</b><span>정상 서버</span></div>
-    <div><b id="nP95">0ms</b><span>응답 p95</span></div>
-  </div>
-  <div id="stage"><canvas id="flow"></canvas><div class="gate" id="gate">초당 0건</div><div id="plots"></div></div>
+  <a id="repo" href="https://github.com/ci667702-star/Dure" hidden>GitHub</a>
 </div></header>
-
-<style>
-.ctl{background:var(--panel);padding-block:18px 22px}
-.acts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
-.acts button{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:0 14px;font-weight:600}
-.acts button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.acts .hot{color:var(--red)}
-#say{min-height:5.6em}#say b{display:block;font-size:19px}#say p{margin:2px 0 0}#say em{font-style:normal;font-weight:600;display:block;margin-top:4px}
-.play{display:grid;grid-template-columns:auto auto 1fr;gap:8px;align-items:center;margin-top:10px}
-.play button{background:var(--ink);color:var(--bg);border:0;border-radius:6px;padding:0 16px;font-weight:600}
-.play #speed{background:none;color:var(--ink);border:1px solid var(--line)}
-input[type=range]{width:100%;height:44px;accent-color:light-dark(#1c7b98,#7cc4dc);margin:0}
-#chart{display:block;width:100%;height:110px;margin-top:10px}
-#chart text{font-size:13px;fill:var(--soft)}
-#sheet{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:14px;margin-bottom:14px}
-#sheet pre{overflow:auto;max-height:180px;font-size:13px;margin:8px 0}
-#err{color:var(--red);font-weight:600}
-.log{padding-block:26px}
-.log ol{list-style:none;margin:0;padding:0;font-size:15px}
-.log li{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px;padding:6px 0;border-top:1px solid var(--line)}
-.log time{color:var(--soft);font-variant-numeric:tabular-nums}
-.log .crash,.log .rollback,.log .fault,.log .killed,.log .unready,.log .warn{color:var(--red)}
-.log .recovered,.log .done{font-weight:600}
-</style>
-<div class="ctl"><div class="in">
-  <div class="acts" id="acts"></div>
-  <div id="sheet" hidden></div>
-  <p id="err" role="alert" hidden></p>
-  <div id="say" aria-live="polite"></div>
-  <div class="play" id="play" hidden>
-    <button id="toggle">일시정지</button><button id="speed">1배속</button>
-    <input type="range" id="seek" min="0" max="1" step="0.05" value="0" aria-label="재생 위치">
+<main><div class="in">
+  <div class="top"><h1 id="title">연결하는 중…</h1><p id="lead"></p></div>
+  <div class="shell">
+    <dl class="kpi">
+      <div><dt>처리한 요청</dt><dd class="num" id="nTotal">0</dd></div>
+      <div id="boxFail"><dt>실패</dt><dd class="num" id="nFail">0</dd></div>
+      <div><dt>정상 서버</dt><dd class="num" id="nReady">0/0</dd></div>
+      <div><dt>응답 95%</dt><dd class="num" id="nP95">0ms</dd></div>
+    </dl>
+    <div id="stage" role="group" aria-label="서버 상태. 논 한 배미가 서버 한 대"><canvas id="field" aria-hidden="true"></canvas><div class="gate num" id="gate">초당 0건</div><div id="plots"></div></div>
+    <div class="card first" id="first" hidden><h2>첫 서비스를 띄워 보세요</h2><p>터미널에서 아래 명령을 실행하면 이 자리에 서버가 나타납니다.</p><pre><code>dure apply examples/web.json</code></pre></div>
+    <section class="time" aria-label="시간에 따른 변화">
+      <svg id="chart" role="img" aria-label="정상 서버 수와 실패한 요청"></svg>
+      <input type="range" id="seek" min="0" max="1" step="0.1" value="0" aria-label="재생 위치" hidden>
+      <div class="cap"><span><i></i>정상 서버</span><span><i class="t"></i>목표 대수</span><span><i class="f"></i>실패한 요청</span></div>
+    </section>
+    <section class="card panel" id="panel" tabindex="-1"><h2 id="panelTitle">고장 내 보기</h2><div id="acts"></div><div class="say" id="say"></div></section>
+    <section class="log"><h2>두레가 한 일</h2><ol id="log"></ol></section>
   </div>
-  <svg id="chart" role="img" aria-label="시간에 따른 정상 서버 수와 실패한 요청"></svg>
-</div></div>
-<section class="in log"><h2>두레가 한 일</h2><ol id="log"></ol></section>
+</div>
 <!--STORY-->
+</main>
+<div class="bar" id="bar" role="region" aria-label="재생 조작" hidden><div class="in">
+  <button class="btn" id="prev" aria-label="이전 실험"><svg class="ic" aria-hidden="true"><use href="#i-prev"/></svg></button>
+  <button class="btn main" id="toggle"><svg class="ic" aria-hidden="true"><use href="#i-pause"/></svg><span>일시정지</span></button>
+  <button class="btn" id="next" aria-label="다음 실험"><svg class="ic" aria-hidden="true"><use href="#i-next"/></svg></button>
+  <div class="now"><span id="nowName"></span><small class="num" id="nowTime"></small></div>
+  <button class="btn num" id="speed" aria-label="재생 속도 1배">1배</button>
+</div></div>
+<dialog id="dlg" aria-labelledby="dlgT"></dialog>
+<div id="toast" role="status"></div><div class="sr" role="status" id="live"></div>
 <script>
 {
-const $=id=>document.getElementById(id), REC=window.REC, still=matchMedia('(prefers-reduced-motion:reduce)').matches;
-const num=n=>Math.round(n).toLocaleString('ko-KR');
-const names={starting:'시작하는 중',ready:'정상',unready:'응답 없음',stopping:'마무리하는 중',dead:'죽음',gone:'교체돼 내려감'};
-const crops=['#2f8a4e','#a8781a','#2a7f86','#7b8a24'];
-const color=v=>{const n=parseInt(String(v).replace(/\D/g,''))||1;return crops[(n-1)%crops.length]};
+const $=id=>document.getElementById(id),REC=window.REC,calm=matchMedia('(prefers-reduced-motion:reduce)');
+const fmt=new Intl.NumberFormat('ko-KR'),num=n=>fmt.format(Math.round(n));
+const names={starting:'모내기 중',ready:'정상',unready:'응답 없음',stopping:'마무리 중',dead:'죽음',gone:'교체 완료'};
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+const icon=n=>{const s=document.createElementNS('http://www.w3.org/2000/svg','svg'),u=document.createElementNS('http://www.w3.org/2000/svg','use');s.setAttribute('class','ic');s.setAttribute('aria-hidden','true');u.setAttribute('href','#i-'+n);s.append(u);return s};
+const set=(e,t)=>{if(e.textContent!==t)e.textContent=t};
+const flags=['#2f62b5','#d99a00','#8a4bb0','#d4582a','#17897b'],flag=v=>flags[((parseInt(String(v).replace(/\D/g,''))||1)-1)%flags.length];
 
-/* ---- 논: 인스턴스마다 자리를 정해 두고, 죽으면 같은 자리에서 되살아나게 한다 ---- */
-const DEAD_MS=900; // 실제 복구가 너무 빨라서, 죽은 모습을 최소 이만큼은 보여 준다
-let slots=[],drops=[],last={},open=null,died=new Map(),seen=new Set();
-function resetField(){slots=[];drops=[];last={};died.clear();seen.clear()}
+/* ---- 자리 배정: 서버마다 논을 정해 두고, 죽으면 같은 자리에서 되살아난다 ---- */
+const HOLD=900; // 실제 복구가 너무 빨라서, 죽은 모습을 최소 이만큼은 보여 준다
+let dirty=true,slots=[],drops=[],last={},died=new Map(),seen=new Set();
+const reset=()=>{slots=[];drops=[];last={};died.clear();seen.clear()};
 // 화면에 한 번도 못 나오고 죽은 서버도 있어서, 죽음은 사건 기록으로 판단한다
-function note(evs){for(const e of evs)if(e.kind==='crash')died.set(e.inst,(e.msg.match(/^\S+(?= 죽음)/)||['새 서버'])[0])}
+const note=evs=>{for(const e of evs)if(e.kind==='crash')died.set(e.inst,(e.msg.match(/^\S+(?= 죽음)/)||['새 서버'])[0])};
 function place(inst,now){
   const ids=new Set(inst.map(i=>i.id));
-  for(const s of slots)if(s.cur&&!ids.has(s.cur.id)){
-    s.dead={...s.cur,phase:died.has(s.cur.id)?'dead':'gone'};s.until=now+DEAD_MS;
-    s.cur=null;
-  }
+  for(const s of slots)if(s.cur&&!ids.has(s.cur.id)){s.old={...s.cur,phase:died.has(s.cur.id)?'dead':'gone'};s.until=now+HOLD;s.cur=null}
   for(const i of inst)seen.add(i.id);
   for(const[id,version]of died)if(!seen.has(id)){
-    seen.add(id);
-    let s=slots.find(s=>!s.cur&&s.until<now)||slots.find(s=>!s.cur);if(!s){s={until:0};slots.push(s)}
-    s.dead={id,version,phase:'dead'};s.until=now+DEAD_MS;
+    seen.add(id);let s=slots.find(s=>!s.cur&&s.until<now)||slots.find(s=>!s.cur);if(!s)slots.push(s={until:0});
+    s.old={id,version,phase:'dead',total:0};s.until=now+HOLD;
   }
   for(const i of inst){
-    let s=slots.find(s=>s.cur&&s.cur.id===i.id);
-    if(!s)s=slots.find(s=>!s.cur&&s.until>now)||slots.find(s=>!s.cur);
-    if(!s){s={until:0};slots.push(s)}
-    s.cur=i;
+    let s=slots.find(s=>s.cur&&s.cur.id===i.id)||slots.find(s=>!s.cur&&s.until>now)||slots.find(s=>!s.cur);
+    if(!s)slots.push(s={until:0});s.cur=i;
   }
   while(slots.length>6&&!slots.at(-1).cur&&slots.at(-1).until<now)slots.pop();
   while(slots.length<6||slots.length%2)slots.push({until:0});
 }
-function drawPlots(now){
+const shown=(s,now)=>s.until>now?s.old:s.cur;
+let openInst=()=>{};
+function signs(now){
   const box=$('plots');
   while(box.children.length<slots.length){
-    const b=el('button','plot'),n=box.children.length;
-    b.append(el('i'),el('b'),el('span'),el('span'));b.id='plot'+n;
-    b.onclick=()=>{const s=slots[n];if(s?.cur&&!REC){open=s.cur.id;sheet()}};
-    box.append(b);
+    const n=box.children.length,b=el('button','plot empty'),v=el('b'),st=el('span','st'),c=el('span','num');
+    b.id='plot'+n;v.innerHTML='<svg class="flag" viewBox="0 0 13 14" aria-hidden="true"><path d="M1.500 1v13" stroke="currentColor" stroke-width="1.800"/><path d="M2.500 1.500h10L10 4.500l2.500 3h-10z"/></svg><span></span>';
+    st.append(icon('ready'),el('span'));const w=el('div','sign');w.append(v,st,c);b.append(w);
+    b.onclick=()=>{const s=slots[n];if(s?.cur)openInst(s.cur)};box.append(b);dirty=true;
   }
-  while(box.children.length>slots.length)box.lastChild.remove();
+  while(box.children.length>slots.length){box.lastChild.remove();dirty=true}
   slots.forEach((s,n)=>{
-    const b=box.children[n],dead=s.until>now,i=dead?s.dead:s.cur,ph=i?.phase;
-    const cls='plot '+(i?ph+(i.bad?' bad':''):'empty');
-    if(b.className!==cls)b.className=cls;
-    b.tabIndex=i&&!REC?0:-1;b.style.setProperty('--c',i?color(i.version):'');
-    const t=i?[i.version+(i.bad?' 불량':''),names[ph],dead?i.id.split('-').pop():num(i.total)+'건 처리']:['','',''];
-    [1,2,3].forEach((k,j)=>{if(b.children[k].textContent!==t[j])b.children[k].textContent=t[j]});
+    const b=box.children[n],i=shown(s,now),w=b.firstChild,key=i?i.phase+(i.bad?' bad':''):'';
+    b.classList.toggle('empty',!i);b.disabled=!i||!!REC;if(!i)return;
+    if(w.className!=='sign '+key){w.className='sign '+key;w.children[1].firstChild.firstChild.setAttribute('href','#i-'+i.phase);set(w.children[1].lastChild,i.bad?'불량':names[i.phase])}
+    set(w.children[0].lastChild,i.version);w.children[0].firstChild.lastChild.setAttribute('fill',flag(i.version));
+    set(w.children[2],i.phase==='dead'||i.phase==='gone'?i.id.split('-').pop():num(i.total)+'건');
   });
 }
 
-/* ---- 물길: 실제로 처리된 요청 수만큼 물방울을 흘린다 ---- */
-const cv=$('flow'),cx=cv.getContext('2d');let geo=null;
+/* ---- 들판 그리기 ---- */
+const cv=$('field'),cx=cv.getContext('2d'),pal={},probe=document.body.appendChild(el('i','sr'));
+let geo=null;
+function theme(){for(const k of['bund','flood','rice','canal','dry','crack','murk','ripe','drop','red']){probe.style.color=`var(--${k})`;pal[k]=getComputedStyle(probe).color}}
+theme();matchMedia('(prefers-color-scheme:dark)').addEventListener('change',theme);
+const themeWatch=new MutationObserver(theme);themeWatch.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+const sizeWatch=new ResizeObserver(()=>dirty=true);sizeWatch.observe($('stage'));
+const rnd=(a,b)=>{const x=Math.sin(a*127.1+b*311.7)*43758.5453;return x-Math.floor(x)};
 function measure(){
-  const r=$('stage').getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);
-  if(cv.width!==Math.round(r.width*d)||cv.height!==Math.round(r.height*d)){cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d)}
-  cx.setTransform(d,0,0,d,0,0);
-  const g=$('gate').getBoundingClientRect(),x=g.left+g.width/2-r.left;
-  geo={w:r.width,h:r.height,x,y:g.bottom-r.top,p:[...$('plots').children].map((b,n)=>{const q=b.getBoundingClientRect();return{y:q.top+q.height/2-r.top,x:n%2?q.left-r.left:q.right-r.left}})};
+  dirty=false;const r=$('stage').getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2),g=$('gate').getBoundingClientRect();
+  cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);cx.setTransform(d,0,0,d,0,0);
+  geo={w:r.width,h:r.height,x:g.left+g.width/2-r.left,y:g.bottom-r.top,p:[...$('plots').children].map((b,n)=>{
+    const q=b.getBoundingClientRect(),x=q.left-r.left,y=q.top-r.top,w=q.width,h=q.height,path=new Path2D(),j=k=>(rnd(n+1,k)-.5)*9;
+    // 논두렁은 자로 잰 듯 반듯하지 않다
+    path.moveTo(x+16,y+4+j(1));path.quadraticCurveTo(x+w/2,y+j(2),x+w-16,y+4+j(3));path.quadraticCurveTo(x+w-2,y+4,x+w-2,y+18);
+    path.quadraticCurveTo(x+w+j(4)*.4,y+h/2,x+w-2,y+h-18);path.quadraticCurveTo(x+w-2,y+h-3,x+w-18,y+h-3+j(5)*.4);
+    path.quadraticCurveTo(x+w/2,y+h+j(6)*.4,x+18,y+h-3);path.quadraticCurveTo(x+2,y+h-3,x+2,y+h-18);path.quadraticCurveTo(x+j(7)*.4,y+h/2,x+2,y+18);path.quadraticCurveTo(x+2,y+4,x+16,y+4+j(1));
+    const tufts=[],cw=15,rh=13;for(let a=0;a<Math.floor((w-26)/cw);a++)for(let c=0;c<Math.floor((h-22)/rh);c++)tufts.push([x+18+a*cw+rnd(a,c+n*9)*5,y+20+c*rh+rnd(c,a+n*7)*4,rnd(a+3,c+n)]);
+    return{x,y,w,h,path,tufts,my:y+h/2,ex:n%2?x+2:x+w-2};
+  })};
+}
+function field(now){
+  slots.forEach((s,n)=>{
+    const p=geo.p[n],i=shown(s,now);if(!p)return;
+    const ph=i?.phase,hot=i?.bad&&ph!=='gone';
+    cx.lineWidth=5;cx.strokeStyle=pal.bund;cx.stroke(p.path);
+    if(!i){cx.globalAlpha=.35;cx.fillStyle=pal.bund;cx.fill(p.path);cx.globalAlpha=1;return}
+    cx.fillStyle=ph==='dead'?pal.dry:ph==='unready'||hot?pal.murk:pal.flood;cx.fill(p.path);
+    cx.save();cx.clip(p.path);
+    if(ph==='dead'){
+      cx.strokeStyle=pal.crack;cx.lineWidth=1.6;cx.beginPath();
+      for(let k=0;k<Math.ceil(p.w/34);k++){let x=p.x+k*34+rnd(n,k)*20,y=p.y;cx.moveTo(x,y);for(let q=0;q<4;q++){x+=(rnd(k+q,n)-.5)*30;y+=p.h/4;cx.lineTo(x,y);if(rnd(q,k+n)>.45){cx.lineTo(x+(rnd(k,q+5)>.5?17:-17),y+(rnd(q+2,k)-.5)*16);cx.moveTo(x,y)}}}
+      cx.stroke();
+    }else{
+      // 처리한 요청이 쌓일수록 벼가 자란다
+      const g=ph==='starting'?.45:.6+.4*Math.min(1,(i.total||0)/800);
+      cx.strokeStyle=ph==='stopping'||ph==='gone'?pal.ripe:ph==='unready'||hot?pal.crack:pal.rice;cx.lineWidth=1.7;cx.lineCap='round';cx.beginPath();
+      for(const[x,y,r]of p.tufts){const h=(6+r*3)*g;cx.moveTo(x,y);cx.lineTo(x-2.600*g,y-h*.8);cx.moveTo(x,y);cx.lineTo(x+.4,y-h);cx.moveTo(x,y);cx.lineTo(x+3*g,y-h*.75)}
+      cx.stroke();
+    }
+    cx.restore();
+  });
+}
+function canal(dt,now){
+  const P=geo.p,end=Math.max(...P.map(p=>p.my)),on=new Set(slots.map((s,n)=>s.cur&&s.cur.phase==='ready'&&s.until<=now&&P[n]?n:-1).filter(n=>n>=0));
+  const branch=(p,w)=>{const d=Math.sign(p.ex-geo.x),r=Math.min(12,Math.abs(p.ex-geo.x)/2);cx.lineWidth=w;cx.beginPath();cx.moveTo(geo.x,p.my-r);cx.quadraticCurveTo(geo.x,p.my,geo.x+d*r,p.my);cx.lineTo(p.ex,p.my);cx.stroke()};
+  cx.lineCap='butt';cx.strokeStyle=pal.bund;cx.lineWidth=17;cx.beginPath();cx.moveTo(geo.x,geo.y);cx.lineTo(geo.x,end);cx.stroke();P.forEach(p=>branch(p,12));
+  if(on.size){cx.strokeStyle=pal.canal;cx.lineWidth=11;cx.beginPath();cx.moveTo(geo.x,geo.y);cx.lineTo(geo.x,Math.max(...[...on].map(n=>P[n].my-11)));cx.stroke();on.forEach(n=>branch(P[n],7))}
+  drops=drops.filter(d=>{
+    if((d.t+=dt)<0)return true;const p=P[d.n];if(!p||!on.has(d.n)&&!d.bad)return false;
+    const a=p.my-geo.y,b=Math.abs(p.ex-geo.x)+16,go=d.t*(a+b)/.75;if(go>a+b)return false;
+    cx.fillStyle=d.bad?pal.red:pal.drop;cx.beginPath();
+    cx.arc(go<a?geo.x+d.o:geo.x+Math.sign(p.ex-geo.x)*(go-a),go<a?geo.y+go:p.my+d.o*.4,d.bad?4:2,0,7);cx.fill();return true;
+  });
 }
 function spill(inst,span){
   for(const i of inst){
-    const p=last[i.id]||{total:i.total,errors:i.errors},n=slots.findIndex(s=>s.cur&&s.cur.id===i.id);
-    const add=Math.min(i.total-p.total,40),bad=i.errors-p.errors;
-    if(!still&&drops.length<400)for(let k=0;k<add;k++)drops.push({n,t:-Math.random()*span,bad:k<bad,o:Math.random()*8-4});
+    const p=last[i.id]||i,n=slots.findIndex(s=>s.cur&&s.cur.id===i.id),add=Math.min(i.total-p.total,40),bad=i.errors-p.errors;
+    if(!calm.matches&&drops.length<400)for(let k=0;k<add;k++)drops.push({n,t:-Math.random()*span,bad:k<bad,o:Math.random()*7-3.5});
     last[i.id]={total:i.total,errors:i.errors};
   }
 }
-function drawFlow(dt,now){
-  if(!geo)return;
-  cx.clearRect(0,0,geo.w,geo.h);cx.lineCap='butt';
-  const on=slots.map((s,n)=>s.cur&&s.cur.phase==='ready'&&!(s.until>now)&&geo.p[n]?n:-1).filter(n=>n>=0);
-  const bed=(c,w)=>{cx.strokeStyle=c;cx.lineWidth=w};
-  bed('#0a2a20',16);cx.beginPath();cx.moveTo(geo.x,geo.y);cx.lineTo(geo.x,(geo.p.at(-1)?.y||geo.y)+8);cx.stroke();
-  for(const p of geo.p){cx.lineWidth=10;cx.beginPath();cx.moveTo(geo.x,p.y);cx.lineTo(p.x,p.y);cx.stroke()}
-  if(on.length){
-    bed('#3b88a6',11);cx.beginPath();cx.moveTo(geo.x,geo.y);cx.lineTo(geo.x,Math.max(...on.map(n=>geo.p[n].y))+5);cx.stroke();
-    cx.lineWidth=7;for(const n of on){cx.beginPath();cx.moveTo(geo.x,geo.p[n].y);cx.lineTo(geo.p[n].x,geo.p[n].y);cx.stroke()}
-  }
-  drops=drops.filter(d=>{
-    d.t+=dt;if(d.t<0)return true;
-    const p=geo.p[d.n];if(!p||!on.includes(d.n)&&!d.bad)return false;
-    const a=p.y-geo.y,b=Math.abs(p.x-geo.x),go=d.t*(a+b)/.75;
-    if(go>a+b)return false;
-    const x=go<a?geo.x+d.o:geo.x+Math.sign(p.x-geo.x)*(go-a),y=go<a?geo.y+go:p.y+d.o*.4;
-    cx.fillStyle=d.bad?'#ff6a48':'#e4f7ff';cx.beginPath();cx.arc(x,y,d.bad?3.6:2,0,7);cx.fill();
-    return true;
-  });
-}
 
-/* ---- 숫자, 기록, 그래프 ---- */
+/* ---- 숫자, 그래프, 기록 ---- */
 let hist=[];
 function show(f,span,now){
   place(f.inst,now);spill(f.inst,span);
-  const ready=f.inst.filter(i=>i.phase==='ready'&&!i.bad).length;
-  $('nTotal').textContent=num(f.total);$('nFail').textContent=num(f.fail);$('boxFail').className=f.fail?'bad':'';
-  $('nReady').textContent=ready+'/'+f.want;$('nP95').textContent=num(f.p95)+'ms';
-  $('gate').textContent='초당 '+num(f.rps)+'건';
+  set($('nTotal'),num(f.total));set($('nFail'),num(f.fail));$('boxFail').classList.toggle('bad',f.fail>0);
+  set($('nReady'),f.inst.filter(i=>i.phase==='ready'&&!i.bad).length+'/'+f.want);set($('nP95'),num(f.p95)+'ms');set($('gate'),'초당 '+num(f.rps)+'건');
 }
+function chart(cur,marks){
+  const s=$('chart'),W=s.clientWidth,H=s.clientHeight,L=10,B=H-6;if(!hist.length||!W)return;
+  const a=REC?0:hist[0].t,z=REC?REC.frames.at(-1).t:Math.max(hist.at(-1).t,a+20),top=Math.max(...hist.map(h=>Math.max(h.n,h.want)),4)+.6;
+  const X=t=>(L+(W-2*L)*(t-a)/(z-a)).toFixed(1),Y=n=>(B-(B-22)*n/top).toFixed(1);
+  let d='M'+X(hist[0].t)+' '+B,line='',w='',bars='';
+  hist.forEach((h,i)=>{const e=X(hist[i+1]?.t??h.t);d+='V'+Y(h.n)+'H'+e;line+=(i?'V':'M'+X(h.t)+' ')+Y(h.n)+'H'+e;w+=(i?'V':'M'+X(h.t)+' ')+Y(h.want)+'H'+e;
+    if(h.bad>0){const q=Math.min(B-26,12+h.bad*6);bars+=`<rect x="${X(h.t)}" y="${B-q}" width="5" height="${q}" rx="1" fill="var(--red)"/>`}});
+  s.innerHTML=(marks||[]).map((m,i)=>`<rect x="${X(m.t)}" y="0" width="${Math.max(0,X(m.z)-X(m.t)-2)}" height="${H}" rx="4" fill="${m.on?'var(--hover)':'none'}"/>${W>760?`<text x="${+X(m.t)+6}" y="15" ${m.on?'style="fill:var(--ink);font-weight:700"':''}>${m.s}</text>`:''}`).join('')+
+  `<path d="${d}V${B}Z" fill="var(--flood)"/><path d="${line}" fill="none" stroke="var(--ok)" stroke-width="2"/><path d="${w}" fill="none" stroke="var(--ink)" stroke-dasharray="4 4"/>${bars}`+(cur!=null?`<path d="M${X(cur)} 0V${H}" stroke="var(--ink)" stroke-width="2"/>`:'');
+}
+const look={crash:['dead','hot'],fault:['dead','hot'],killed:['dead','hot'],unready:['unready','hot'],warn:['unready','hot'],rollback:['prev','hot'],start:['starting',''],ready:['ready',''],recovered:['ready','good'],done:['ready','good'],drain:['stopping',''],stopped:['stopping',''],deploy:['next',''],scale:['next',''],restore:['next',''],delete:['stopping','']};
+let logKey='';
 function log(list){
-  $('log').replaceChildren(...list.slice(-12).reverse().map(e=>{const li=el('li',e.kind);li.append(el('time','',e.at),el('span','',e.msg));return li}));
-}
-function chart(cur){
-  const s=$('chart'),W=s.clientWidth,H=110,L=26,B=88;if(!hist.length||!W)return;
-  const a=hist[0].t,z=REC?REC.frames.at(-1).t:Math.max(hist.at(-1).t,a+20),top=Math.max(...hist.map(h=>Math.max(h.n,h.want)),4)+1;
-  const X=t=>L+(W-L-6)*(t-a)/(z-a),Y=n=>B-(B-14)*n/top;
-  let d='M'+X(a)+' '+B,w='',bars='';
-  hist.forEach((h,i)=>{const x=X(h.t).toFixed(1);d+='V'+Y(h.n).toFixed(1)+'H'+(i+1<hist.length?X(hist[i+1].t):X(h.t)).toFixed(1);w+=(i?'V':'M'+x+' ')+Y(h.want).toFixed(1)+'H'+(i+1<hist.length?X(hist[i+1].t):X(h.t)).toFixed(1);
-    if(h.bad>0)bars+=`<rect x="${x}" y="${B-Math.min(60,10+h.bad*5)}" width="4" height="${Math.min(60,10+h.bad*5)}" fill="var(--red)"/>`});
-  s.innerHTML=`<path d="${d}V${B}Z" fill="light-dark(#9cc9a4,#2c6a48)"/><path d="${w}" fill="none" stroke="var(--ink)" stroke-dasharray="3 4"/>${bars}
-  <path d="M${L} ${B}H${W-6}" stroke="var(--soft)"/><text x="0" y="${Y(4)+5}">4대</text><text x="0" y="${B+4}">0</text>
-  <text x="${L}" y="107">녹색 정상 서버, 점선 목표, 빨강 실패</text>${cur!=null?`<path d="M${X(cur)} 6V${B}" stroke="var(--ink)" stroke-width="2"/>`:''}`;
+  // 같은 순간에 여러 대에서 일어난 같은 일은 한 줄로 묶는다
+  const rows=[];for(const e of list.slice(-60)){const m=rows.findLast(r=>r.at===e.at&&r.kind===e.kind&&r.msg.replace(/ \([\d.]+초\)/,'')===e.msg.replace(/ \([\d.]+초\)/,''));m?m.n++:rows.push({...e,n:1})}
+  const top=rows.slice(-9).reverse(),key=JSON.stringify(top);if(key===logKey)return;logKey=key;
+  $('log').replaceChildren(...top.map(e=>{const[ic,c]=look[e.kind]||['next',''],li=el('li'),g=icon(ic);g.classList.add(...(c?[c]:['n']));li.append(el('time','num',e.at),g,el('span',c==='good'?'':c,e.msg),el('span','n num',e.n>1?e.n+'대':''));return li}));
 }
 const inst=a=>({id:a[0],version:a[1],phase:a[2],inflight:a[3],total:a[4],errors:a[5],bad:a[6]});
-
-let wall=performance.now(),paint=()=>{};
+let wall=performance.now(),step=dt=>dt;
 function loop(now){
-  const dt=Math.min((now-wall)/1000,.25);wall=now;
-  const flow=paint(dt,now);drawPlots(now);measure();drawFlow(flow??dt,now);
+  const dt=Math.min((now-wall)/1000,.25);wall=now;const flow=step(dt,now);
+  signs(now);if(dirty)measure();
+  if(geo?.w){cx.clearRect(0,0,geo.w,geo.h);canal(flow,now);field(now)}
   requestAnimationFrame(loop);
 }
 
@@ -232,102 +314,115 @@ if(REC){
   /* ==== 기록 재생 ==== */
   const about={
     kill1:'가장 강한 종료(kill -9)로 예고 없이 죽입니다. 처리 중이던 요청은 다른 서버가 이어받고, 같은 자리에 새 서버가 뜹니다.',
-    kill3:'4대 중 3대가 같은 순간에 사라집니다. 남은 1대가 요청을 받아 내는 동안 3대를 한꺼번에 다시 띄웁니다.',
-    hang:'프로세스는 살아 있는데 응답이 없는 상태입니다. 죽은 것보다 알아채기 어려워서, 헬스체크가 3번 연속 실패하면 물길을 끊고 6번이면 교체합니다.',
-    rolling:'새 버전을 1대 띄워 1.5초 지켜보고, 문제가 없을 때만 예전 서버를 1대 내립니다. 이것을 4번 되풀이합니다.',
-    crash:'시작하자마자 죽는 버전입니다. 3번 죽으면 불량으로 보고 배포를 멈춥니다. 예전 서버는 한 대도 내리지 않았습니다.',
-    errors:'헬스체크는 통과하지만 요청의 40%가 실패하는 버전입니다. 실제 요청 20건을 보고 불량으로 판정해 되돌립니다. 이 판정에 쓰인 요청 일부는 실패합니다.',
+    kill3:'4대 중 3대가 같은 순간에 사라집니다. 남은 1대가 버티는 동안 3대를 한꺼번에 다시 띄웁니다.',
+    hang:'살아 있는데 응답이 없는 상태입니다. 헬스체크가 3번 연속 실패하면 물길을 끊고, 6번이면 교체합니다.',
+    rolling:'새 버전을 1대 띄워 1.5초 지켜보고, 문제가 없을 때만 예전 서버를 1대 내립니다. 4번 되풀이합니다.',
+    crash:'시작하자마자 죽는 버전입니다. 3번 죽으면 배포를 멈춥니다. 예전 서버는 한 대도 내리지 않았습니다.',
+    errors:'헬스체크는 통과하지만 요청의 40%가 실패합니다. 실제 요청 20건을 보고 불량으로 판정해 되돌립니다.',
     scale:'목표를 8대로 바꾸면 모자란 4대를 한꺼번에 띄웁니다.'};
-  const F=REC.frames,E=REC.events,C=REC.chapters,end=F.at(-1).t,sum=F[0];
+  const short={kill1:'1대',kill3:'3대',hang:'멈춤',rolling:'배포',crash:'죽는 버전',errors:'오류 버전',scale:'8대'};
+  const F=REC.frames,E=REC.events,end=F.at(-1).t;
+  const C=REC.chapters.map((c,i)=>{
+    const z=REC.chapters[i+1]?.t??end,ev=E.filter(e=>e.t>=c.t&&e.t<z),fin=ev.findLast(e=>e.kind==='recovered'||e.kind==='done'),at=t=>F.findLast(f=>f.t<=t)||F[0];
+    const from=ev.find(e=>e.kind==='scale'),up=ev.findLast(e=>e.kind==='ready');
+    const took=fin?+fin.msg.match(/([\d.]+)초/)[1]:from&&up?up.t-from.t:0;
+    return{...c,z,fin,took,done:fin?.t??up?.t??z,lost:at(z).fail-at(c.t).fail};
+  });
   hist=F.map((f,i)=>({t:f.t,want:f.want,n:f.inst.filter(a=>a[2]==='ready'&&!a[6]).length,bad:i?f.fail-F[i-1].fail:0}));
-  let t=C[0].t,k=-1,playing=true,speed=1;
-  $('kicker').textContent='두레, 직접 만든 미니 오케스트레이터';
-  $('title').textContent='서버가 죽어도 요청은 끊기지 않습니다';
-  $('lead').textContent='논 한 배미가 서버 한 대, 물방울이 요청입니다. 실제 프로세스를 띄우고 죽이며 남긴 '+Math.round(end)+'초짜리 기록을 재생합니다.';
-  $('play').hidden=false;$('seek').max=end;
-  C.forEach((c,i)=>{const b=el('button','',c.name);b.id='ch-'+c.key;b.onclick=()=>{seek(c.t);play(true)};$('acts').append(b)});
-  const play=v=>{playing=v;$('toggle').textContent=v?'일시정지':t>=end?'처음부터':'재생'};
-  function seek(x){t=x;k=-1;resetField();let i=F.findLastIndex(f=>f.t<=x);if(i<0)i=0;k=i;const f={...F[i],inst:F[i].inst.map(inst)};f.inst.forEach(a=>last[a.id]={total:a.total,errors:a.errors});show(f,.2,performance.now());side()}
-  let said='';
+  let t=0,k=-1,on=!calm.matches,speed=1,cur=-1,told='';
+  set($('kicker'),'직접 만든 미니 쿠버네티스');set($('title'),'서버가 죽어도 요청은 끊기지 않습니다');
+  set($('lead'),`논 한 배미가 서버 한 대, 물방울이 요청입니다. 실제 서버를 띄우고 죽이며 남긴 ${Math.round(end)}초의 기록입니다.`);
+  set($('panelTitle'),'실험을 골라 보세요');
+  $('repo').hidden=$('bar').hidden=$('seek').hidden=false;$('seek').max=end;
+  const list=el('ol','exps');$('acts').append(list);
+  C.forEach((c,i)=>{const li=el('li'),b=el('button');b.id='exp-'+c.key;b.append(el('b','',c.name),el('span','t num',(c.took<1?c.took.toFixed(2):c.took.toFixed(1))+'초'),el('small','',{kill1:'복구까지',kill3:'복구까지',hang:'찾아서 교체까지',rolling:'4대 교체까지',crash:'되돌리기까지',errors:'되돌리기까지',scale:'준비까지'}[c.key]),el('small','f num'+(c.lost?' bad':''),`실패 ${c.lost}건`));b.onclick=()=>go(i);li.append(b);list.append(li)});
+  const play=v=>{on=v;$('toggle').firstChild.firstChild.setAttribute('href',v?'#i-pause':'#i-play');const n=v?'일시정지':t>=end?'처음부터':'재생';set($('toggle').lastChild,n);$('toggle').setAttribute('aria-label',n)};
+  function seek(x){t=x;reset();k=Math.max(0,F.findLastIndex(f=>f.t<=x));const f={...F[k],inst:F[k].inst.map(inst)};f.inst.forEach(a=>last[a.id]={total:a.total,errors:a.errors});show(f,.2,performance.now());side()}
+  function go(i){i=Math.max(0,Math.min(C.length-1,i));seek(C[i].t);play(true);set($('live'),`${C[i].name} 재생`);try{history.replaceState(null,'','#'+C[i].key)}catch{}}
   function side(){
-    const i=Math.max(0,C.findLastIndex(c=>c.t<=t+.001)),c=C[i],stop=C[i+1]?.t??1e9;
-    const res=E.filter(e=>e.t>=c.t&&e.t<=t&&e.t<stop&&(e.kind==='recovered'||e.kind==='done')).at(-1),key=c.key+(res?.t||'');
-    if(key!==said){said=key;$('say').replaceChildren(el('b','',c.name),el('p','',about[c.key]),...(res?[el('em','','결과: '+res.msg.trim())]:[]));
-      C.forEach((x,j)=>$('ch-'+x.key).setAttribute('aria-pressed',j===i))}
+    const i=Math.max(0,C.findLastIndex(c=>c.t<=t+.001)),c=C[i],over=t>=c.done,key=i+(over?'!':'');
+    if(i!==cur){cur=i;C.forEach((x,j)=>{const b=$('exp-'+x.key);j===i?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current')});set($('nowName'),c.name);$('prev').disabled=!i;$('next').disabled=i===C.length-1}
+    if(key!==told){told=key;const r=el('p','res');if(over)r.append(icon('ready'),el('span','',c.fin?c.fin.msg.trim():'8대 모두 정상'));$('say').replaceChildren(el('h2','',c.name),el('p','',about[c.key]),r)}
     log(E.filter(e=>e.t<=t).map(e=>({kind:e.kind,msg:e.msg.trim(),at:e.t.toFixed(1)+'초'})));
-    $('seek').value=t;chart(t);
+    $('seek').value=t;$('seek').setAttribute('aria-valuetext',`${t.toFixed(1)}초, ${c.name}`);set($('nowTime'),`${t.toFixed(1)} / ${end.toFixed(0)}초`);
+    chart(t,C.map((x,j)=>({t:x.t,z:x.z,s:short[x.key],on:j===i})));
   }
-  $('toggle').onclick=()=>{if(!playing&&t>=end)seek(C[0].t);play(!playing)};
-  $('speed').onclick=()=>{speed=speed===1?.5:speed===.5?2:1;$('speed').textContent=speed+'배속'};
-  $('seek').oninput=e=>{const x=+e.target.value;play(false);seek(x)};
-  let acc=0;
-  paint=(dt,now)=>{
-    if(!playing)return 0;
-    t=Math.min(end,t+dt*speed);
-    let moved=false;
+  $('toggle').onclick=()=>{if(!on&&t>=end)seek(0);play(!on)};
+  $('prev').onclick=()=>go(t-C[cur].t>2?cur:cur-1);$('next').onclick=()=>go(cur+1);
+  $('speed').onclick=()=>{speed=speed===1?.5:speed===.5?2:1;set($('speed'),speed+'배');$('speed').setAttribute('aria-label',`재생 속도 ${speed}배`)};
+  $('seek').oninput=e=>{play(false);seek(+e.target.value)};
+  step=(dt,now)=>{
+    if(!on)return 0;t=Math.min(end,t+dt*speed);let moved=false;
     while(k+1<F.length&&F[k+1].t<=t){k++;note(E.filter(e=>e.t<=F[k].t&&e.t>(F[k-1]?.t??-1)));show({...F[k],inst:F[k].inst.map(inst)},.2,now);moved=true}
-    if(moved)side();
-    if(t>=end)play(false);
-    return dt*speed;
+    if(moved)side();if(t>=end)play(false);return dt*speed;
   };
-  if(still)playing=false;
-  seek(t);play(playing);
+  const chartWatch=new ResizeObserver(()=>side());chartWatch.observe($('chart'));
+  const want=C.findIndex(c=>'#'+c.key===location.hash);seek(want>0?C[want].t:0);play(on);
 }else{
   /* ==== 실시간 ==== */
-  let view=null,pick=null,events=[],demo=false;
-  $('title').textContent='두레 관제';
+  let view=null,pick=null,events=[],demo=false,prev=null,timer;
+  const toast=(m,bad)=>{const o=$('toast');o.className=bad?'on err':'on';o.textContent=m;clearTimeout(timer);timer=setTimeout(()=>o.className='',bad?6000:2600)};
   const post=async(path,body)=>{
-    $('err').hidden=true;
-    try{const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
-      if(!r.ok)throw Error((await r.json()).error)}catch(e){$('err').textContent=e.message;$('err').hidden=false}
+    let r;try{r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined})}catch{throw Error('두레에 연결할 수 없습니다. dure server가 떠 있는지 확인하세요.')}
+    if(!r.ok)throw Error((await r.json()).error);
   };
-  const svc=()=>view?.services.find(s=>s.name===pick);
-  const alive=n=>svc().instances.filter(i=>i.phase==='ready').slice(0,n);
-  const nextVer=()=>'v'+(1+Math.max(0,...events.map(e=>e.msg.match(/→ v(\d+) 배포/)).filter(Boolean).map(m=>+m[1]),parseInt(svc().version.slice(1))||0));
-  const act=(name,f,hot)=>{const b=el('button',hot?'hot':'',name);b.id='act'+$('acts').children.length;b.onclick=()=>svc()&&f(svc());$('acts').append(b)};
-  function buttons(){
-    $('acts').replaceChildren();
-    act('1대 늘리기',s=>post(`/api/services/${s.name}/scale`,{replicas:s.replicas+1}));
-    act('1대 줄이기',s=>post(`/api/services/${s.name}/scale`,{replicas:Math.max(0,s.replicas-1)}));
-    act('배포 되돌리기',s=>post(`/api/services/${s.name}/rollback`));
-    if(!demo)return;
-    act('1대 죽이기',()=>alive(1).forEach(i=>post(`/api/instances/${i.id}/kill`)),1);
-    act('3대 죽이기',()=>alive(3).forEach(i=>post(`/api/instances/${i.id}/kill`)),1);
-    act('1대 멈추기',()=>alive(1).forEach(i=>post(`/api/instances/${i.id}/pause`)),1);
-    act('새 버전 배포',s=>post(`/api/services/${s.name}/deploy`,{version:nextVer(),env:{}}));
-    for(const[n,v]of[['죽는 버전 배포','crash'],['응답 없는 버전 배포','hang'],['오류 내는 버전 배포','errors']])act(n,s=>post(`/api/services/${s.name}/deploy`,{version:nextVer(),env:{FAULT:v}}),1);
+  const svc=()=>view?.services.find(s=>s.name===pick),ready=()=>svc()?.instances.filter(i=>i.phase==='ready')||[];
+  const nextVer=()=>'v'+(1+Math.max(parseInt(svc().version.replace(/\D/g,''))||0,...events.map(e=>+(e.msg.match(/→ v(\d+) 배포/)?.[1]||0))));
+  const run=async(b,f,ok)=>{b.setAttribute('aria-busy','true');try{const m=await f();toast(m||ok)}catch(e){toast(e.message,true)}b.removeAttribute('aria-busy')};
+  let gates=[];
+  function group(title,items,hint){
+    const g=el('div','group'),row=el('div');g.append(el('h3','',title),row);
+    for(const[id,name,f,can,hot]of items){const b=el('button','btn'+(hot?' hot':''),name);b.id=id;b.onclick=()=>b.getAttribute('aria-busy')||run(b,f);gates.push([b,can]);row.append(b)}
+    if(hint)g.append(el('p','',hint));$('acts').append(g);
   }
-  window.sheet=async()=>{
-    const i=svc()?.instances.find(i=>i.id===open),box=$('sheet');box.hidden=!i;if(!i)return;
-    const pre=el('pre','','로그를 읽는 중'),row=el('div','acts');
-    for(const[n,f]of[['죽이기 (kill -9)',()=>post(`/api/instances/${i.id}/kill`)],['멈추기',()=>post(`/api/instances/${i.id}/pause`)],['닫기',()=>{}]]){const b=el('button',n==='닫기'?'':'hot',n);b.onclick=()=>{f();open=null;box.hidden=true};row.append(b)}
-    box.replaceChildren(el('b','',`${i.id}, pid ${i.pid}, ${i.addr}`),pre,row);
-    try{const r=await(await fetch(`/api/instances/${i.id}/logs`)).json();pre.textContent=(r.lines||[]).join('\n')||'출력이 없습니다'}catch{pre.textContent='로그를 읽지 못했습니다'}
+  const url=()=>'/api/services/'+pick,scale=n=>async()=>{const v=svc().replicas+n;await post(url()+'/scale',{replicas:v});return `목표를 ${v}대로 바꿨습니다`};
+  const hit=(n,how)=>async()=>{const l=ready().slice(0,n);await Promise.all(l.map(i=>post(`/api/instances/${i.id}/${how}`)));return `${l.length}대를 ${how==='kill'?'죽였습니다':'멈췄습니다'}`};
+  const ship=fault=>async()=>{const v=nextVer();await post(url()+'/deploy',{version:v,env:fault?{FAULT:fault}:{}});return `${v} 배포를 시작했습니다`};
+  function buttons(){
+    $('acts').replaceChildren();gates=[];set($('panelTitle'),'조작');
+    group('대수',[['less','1대 줄이기',scale(-1),s=>s.replicas>0],['more','1대 늘리기',scale(1),s=>s.replicas<50]]);
+    group('배포',[...(demo?[['ship','새 버전 배포',ship(),()=>true]]:[]),['back','배포 되돌리기',async()=>{await post(url()+'/rollback');return '이전 버전으로 되돌립니다'},s=>s.phase==='progressing'&&s.stable&&s.stable!==s.version]],demo?'':'새 버전은 터미널에서 dure deploy로 배포합니다.');
+    if(demo){
+      group('고장 내기',[['kill1','1대 죽이기',hit(1,'kill'),()=>ready().length>0,1],['kill3','3대 죽이기',hit(3,'kill'),()=>ready().length>2,1],['hang','1대 멈추기',hit(1,'pause'),()=>ready().length>0,1]]);
+      group('불량 버전 배포',[['bcrash','바로 죽는 버전',ship('crash'),()=>true,1],['bhang','응답 없는 버전',ship('hang'),()=>true,1],['berr','오류 내는 버전',ship('errors'),()=>true,1]],'두레가 알아채고 되돌리는지 지켜보세요.');
+    }
+    gate();
+  }
+  const gate=()=>{const s=svc();for(const[b,can]of gates)b.disabled=!s||!can(s)};
+  openInst=async i=>{
+    const d=$('dlg'),h=el('h2','',i.id),dl=el('dl'),pre=el('pre','','로그를 읽는 중…'),row=el('div','row');h.id='dlgT';
+    for(const[a,b]of[['상태',i.bad?'불량':names[i.phase]],['버전',i.version],['프로세스',i.pid],['주소',i.addr],['처리',num(i.total)+'건, 지금 '+i.inflight+'건 처리 중']])dl.append(el('dt','',a),el('dd','num',b));
+    const btn=(t,c,f)=>{const b=el('button','btn '+c,t);b.onclick=()=>f(b);return b},close=btn('닫기','',()=>d.close());
+    const ask=(how,verb)=>()=>{const q=el('p','',`이 서버를 ${how==='kill'?'강제 종료할까요':'멈출까요'}? 이미 전달된 POST 요청은 실패할 수 있습니다.`);
+      row.replaceChildren(btn('그대로 두기','',()=>d.close()),btn(verb,'hot',b=>run(b,async()=>{await post(`/api/instances/${i.id}/${how}`);d.close();return how==='kill'?'강제 종료했습니다':'멈췄습니다'})));pre.replaceWith(q);row.firstChild.focus()};
+    row.append(btn('멈추기','hot',ask('pause','멈추기')),btn('강제 종료','hot',ask('kill','강제 종료')),close);
+    d.replaceChildren(h,dl,pre,row);d.showModal();
+    try{const r=await(await fetch(`/api/instances/${i.id}/logs`)).json();pre.textContent=(r.lines||[]).join('\n')||'아직 출력이 없습니다'}catch{pre.textContent='로그를 읽지 못했습니다'}
   };
-  fetch('/api/info').then(r=>r.json()).then(i=>{demo=i.demo;buttons()}).catch(buttons);
-  let prev=0;
+  $('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))$('dlg').close()});
+  fetch('/api/info').then(r=>r.json()).then(i=>{demo=i.demo}).catch(()=>{}).finally(buttons);
+  const change=n=>{pick=n;reset();hist=[];prev=null};
   const es=new EventSource('/api/stream');
-  es.onerror=()=>{$('title').textContent='두레와 연결이 끊겼습니다';$('lead').textContent='다시 연결하는 중입니다.'};
+  es.onerror=()=>{$('stage').classList.add('off');set($('title'),'두레와 연결이 끊겼습니다');set($('lead'),'다시 연결하는 중입니다. 계속되면 dure server가 떠 있는지 확인하세요.');view=null;gate()};
+  let state='';
   es.onmessage=m=>{
-    view=JSON.parse(m.data);
+    view=JSON.parse(m.data);$('stage').classList.remove('off');
     if(view.events.length&&events.length&&view.events[0].seq<=events.at(-1).seq)events=events.filter(e=>e.seq<view.events[0].seq);
-    events=events.concat(view.events).slice(-300);
-    if(!svc()){pick=view.services[0]?.name;resetField();hist=[];prev=0}
-    const many=view.services.length>1;$('svcs').hidden=!many;
-    if(many)$('svcs').replaceChildren(...view.services.map(s=>{const b=el('button','',s.name);b.setAttribute('aria-pressed',s.name===pick);b.onclick=()=>{pick=s.name;resetField();hist=[];prev=0};return b}));
-    const s=svc();
-    if(!s){$('title').textContent='아직 서비스가 없습니다';$('lead').textContent='dure apply examples/web.json 으로 첫 서비스를 띄워 보세요.';place([],performance.now());return}
-    const state={steady:'안정',progressing:'배포하는 중',rollingback:'되돌리는 중'}[s.phase];
-    $('title').textContent=`${s.name} ${s.version}, ${state}`;
-    $('lead').textContent=s.reason?'마지막 되돌리기 이유: '+s.reason:'논 한 배미가 서버 한 대, 물방울이 요청입니다. 논을 누르면 로그를 볼 수 있습니다.';
+    events=events.concat(view.events).slice(-300);if(!svc())change(view.services[0]?.name);
+    const many=view.services.length>1,key=view.services.map(s=>s.name).join()+pick;$('svcs').hidden=!many;
+    if(many&&$('svcs').dataset.k!==key){$('svcs').dataset.k=key;$('svcs').replaceChildren(...view.services.map(s=>{const b=el('button','btn',s.name);b.setAttribute('aria-pressed',s.name===pick);b.onclick=()=>change(s.name);return b}))}
+    const s=svc();$('first').hidden=!!s;$('stage').hidden=!s;gate();
+    if(!s){set($('title'),'아직 서비스가 없습니다');set($('lead'),'');return}
+    const now=`${s.name} ${s.version} ${{steady:'안정',progressing:'배포 중',rollingback:'되돌리는 중'}[s.phase]}`;
+    set($('title'),now);if(now!==state){state=now;set($('live'),now)}
+    set($('lead'),s.reason?'마지막 되돌리기 이유: '+s.reason:'논을 누르면 그 서버의 로그를 볼 수 있습니다.');
     note(view.events.filter(e=>e.service===pick&&Date.parse(view.at)-Date.parse(e.at)<1500));
     show({want:s.replicas,rps:s.rps,p95:s.p95,total:s.total,fail:s.failed,inst:s.instances},.2,performance.now());
-    hist.push({t:Date.parse(view.at)/1000,want:s.replicas,n:s.instances.filter(i=>i.phase==='ready'&&!i.bad).length,bad:prev?s.failed-prev:0});prev=s.failed;
-    hist=hist.slice(-300);chart();
-    log(events.filter(e=>e.service===pick).map(e=>({kind:e.kind,msg:e.msg.trim(),at:new Date(e.at).toLocaleTimeString('ko-KR',{hour12:false})})));
+    hist.push({t:Date.parse(view.at)/1000,want:s.replicas,n:s.instances.filter(i=>i.phase==='ready'&&!i.bad).length,bad:prev==null?0:s.failed-prev});prev=s.failed;hist=hist.slice(-300);chart();
+    log(events.filter(e=>e.service===pick).map(e=>({kind:e.kind,msg:e.msg.trim(),at:new Intl.DateTimeFormat('ko-KR',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(new Date(e.at))})));
   };
+  $('say').hidden=true;place([],performance.now());
 }
-place(slots.filter(s=>s.cur).map(s=>s.cur),performance.now());
 requestAnimationFrame(loop);
 }
 </script>

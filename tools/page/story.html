@@ -1,50 +1,49 @@
 <style>
-.band{padding-block:40px}.vs{background:var(--panel)}
-.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0}
-.two>div{padding:18px;border-radius:4px;background:var(--field);color:var(--onfield)}.two>div+div{background:light-dark(#8e2b16,#8e2b16)}
-.two b{display:block;font-size:clamp(34px,9vw,68px);line-height:1.05;font-variant-numeric:tabular-nums}
-.two span{display:block;font-size:14px}
-.res{list-style:none;padding:0;margin:20px 0 0}
-.res li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;padding:12px 0;border-top:1px solid var(--line)}
-.res b{font-size:20px;font-variant-numeric:tabular-nums;text-align:right}.res small{grid-column:1/-1;font-size:14px;color:var(--soft)}
-.note{font-size:14px;color:var(--soft)}
-.bugs{display:grid;gap:22px}@media(min-width:800px){.bugs{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.bugs article{border-top:4px solid var(--red);padding-top:12px}.bugs p{margin-bottom:8px;font-size:15px}
-.end{background:var(--field);color:var(--onfield)}.end a{color:#bfe6f3;font-weight:600}
-.end ul{padding-left:20px;max-width:66ch}
+.band{padding-block:44px;border-top:1px solid var(--line);margin-top:34px}.band+.band{margin-top:0}
+.band .lede{color:var(--soft);max-width:64ch;margin-top:8px}
+.vs{display:grid;gap:22px;margin:22px 0 10px}@media(min-width:760px){.vs{grid-template-columns:1fr 1fr;gap:40px}}
+.vs h3{display:flex;justify-content:space-between;gap:12px;align-items:baseline}.vs h3 b{font-size:24px;font-weight:800}.vs .bad b{color:var(--red)}
+.vs svg{display:block;width:100%;height:auto;margin:10px 0 6px}.vs p{font-size:15px;color:var(--soft)}
+.tab{border-collapse:collapse;width:100%;margin-top:14px}.tab th,.tab td{padding:11px 8px;border-top:1px solid var(--line);text-align:right;vertical-align:top}
+.tab th:first-child{text-align:left;padding-left:0;font-weight:600}.tab td:last-child,.tab thead th:last-child{padding-right:0}.tab thead th{border:0;color:var(--soft);font-size:14px;font-weight:500}
+.tab small{display:block;font-size:14px;color:var(--soft);font-weight:400}.tab .bad{color:var(--red)}
+.note{font-size:15px;color:var(--soft);max-width:70ch;margin-top:16px}
+.bugs{display:grid;gap:26px;margin-top:20px}@media(min-width:860px){.bugs{grid-template-columns:repeat(3,1fr);gap:32px}}
+.bugs p{margin-top:8px}.bugs .fix{color:var(--ok);font-weight:600}
+.lim{padding-left:20px;max-width:66ch;margin:14px 0 18px}.lim li{margin-bottom:6px}
 </style>
-<section class="vs band"><div class="in">
+<section class="band"><div class="in">
   <h2>한 대씩 바꾸면 실패가 없습니다</h2>
-  <p>같은 앱에 초당 200건을 보내면서 배포를 20번씩 했습니다. 아래는 요청을 보낸 쪽에서 직접 센 실패 수입니다.</p>
-  <div class="two" id="vs"></div>
-  <ul class="res" id="res"></ul>
-  <p id="hangnote"></p>
-  <p class="note">2코어 리눅스 한 대에서 쟀습니다. 예제 앱은 수십 밀리초면 뜨는 작은 Go 서버라서 복구가 빠릅니다. 시작에 10초 걸리는 앱이라면 복구에도 10초 넘게 걸립니다. 위 화면에서는 죽은 모습을 알아볼 수 있도록 0.9초 동안 붙잡아 둡니다.</p>
+  <p class="lede">초당 200건을 보내면서 배포를 20번씩 했습니다. 점 하나가 요청 1건이고, 1,000건으로 줄여 그렸습니다.</p>
+  <div class="vs" id="vs"></div>
+  <table class="tab"><caption class="sr">실험별 걸린 시간과 실패 수</caption><thead><tr><th scope="col">20번씩 한 실험</th><th scope="col">걸린 시간</th><th scope="col">실패</th></tr></thead><tbody id="res"></tbody></table>
+  <p class="note" id="hangnote"></p>
+  <p class="note">시간은 중앙값입니다. 2코어 리눅스 한 대에서 쟀습니다. 예제 앱은 수십 밀리초면 뜨는 작은 Go 서버라서 복구가 빠릅니다. 시작에 10초 걸리는 앱이라면 복구에도 10초 넘게 걸립니다. 위 화면은 죽은 모습을 알아볼 수 있도록 0.9초 동안 붙잡아 둡니다.</p>
 </div></section>
 <section class="band"><div class="in">
   <h2>시험이 찾아낸 버그 세 가지</h2>
   <div class="bugs">
-    <article><h3>대수를 줄이면서 배포하면 한 대를 더 내림</h3><p>곧 내릴 서버를 정상으로 세는 바람에 예전 서버까지 내렸습니다. 고장을 무작위로 섞어 5,000가지 상황을 돌리는 시험이 찾았습니다.</p><p>해결: 대수 줄이기를 먼저 계산합니다.</p></article>
-    <article><h3>3대가 함께 죽으면 복구가 30초 밀림</h3><p>같은 사고로 죽은 3대를 세 번 연속 실패로 세어, 가장 급할 때 다시 띄우기를 미뤘습니다. 되풀이 측정에서 드러났습니다.</p><p>해결: 다시 띄운 것이 또 죽었을 때만 연속 실패로 셉니다.</p></article>
-    <article><h3>재시도가 죽은 서버만 골라 감</h3><p>재시도 3번이 모두 방금 죽은 서버로 가서 요청 1건을 잃었습니다. 기록의 실패 수를 맞춰 보다 찾았습니다.</p><p>해결: 연결도 못 한 시도는 횟수에서 뺍니다. 이미 전달된 POST는 중복 처리를 막으려고 다시 보내지 않습니다.</p></article>
+    <article><h3>대수를 줄이면서 배포하면 한 대를 더 내림</h3><p>곧 내릴 서버를 정상으로 세는 바람에 예전 서버까지 내렸습니다. 고장을 무작위로 섞어 5,000가지 상황을 돌리는 시험이 찾았습니다.</p><p class="fix">대수 줄이기를 먼저 계산하게 고쳤습니다.</p></article>
+    <article><h3>3대가 함께 죽으면 복구가 30초 밀림</h3><p>같은 사고로 죽은 3대를 세 번 연속 실패로 세어, 가장 급할 때 다시 띄우기를 미뤘습니다. 되풀이 측정에서 드러났습니다.</p><p class="fix">다시 띄운 것이 또 죽었을 때만 연속 실패로 셉니다.</p></article>
+    <article><h3>재시도가 죽은 서버만 골라 감</h3><p>재시도 3번이 모두 방금 죽은 서버로 가서 요청 1건을 잃었습니다. 기록의 실패 수를 맞춰 보다 찾았습니다.</p><p class="fix">연결도 못 한 시도는 횟수에서 뺍니다.</p></article>
   </div>
 </div></section>
-<section class="end band"><div class="in">
+<section class="band"><div class="in">
   <h2>쿠버네티스와 다른 점</h2>
-  <ul>
+  <ul class="lim">
     <li>서버 한 대 안에서만 동작합니다. 컴퓨터 자체가 꺼지면 함께 멈춥니다.</li>
     <li>컨테이너가 아니라 일반 프로세스를 띄웁니다. 파일이나 메모리를 서로 격리하지 않습니다.</li>
-    <li>응답을 보내던 도중에 죽은 요청은 살릴 수 없습니다. 이미 전달된 POST도 실패로 돌려줍니다.</li>
+    <li>응답을 보내던 도중에 죽은 요청은 살릴 수 없습니다. 이미 전달된 POST도 중복 처리를 막으려고 실패로 돌려줍니다.</li>
   </ul>
   <p>Go 표준 라이브러리만 썼습니다. <a href="https://github.com/ci667702-star/Dure">GitHub에서 코드와 설계 문서 보기</a></p>
 </div></section>
 <script>
 addEventListener('DOMContentLoaded',()=>{
-  const B=Object.fromEntries(window.BENCH.map(b=>[b.key,b])),n=x=>x.toLocaleString('ko-KR'),t=x=>x<1?Math.round(x*1000)+'밀리초':x.toFixed(1)+'초';
-  const box=(b,name)=>`<div><span>${name}</span><b>${n(b.failed)}건</b><span>${n(b.requests)}건 중 실패</span></div>`;
-  document.getElementById('vs').innerHTML=box(B.rolling,'두레의 한 대씩 교체')+box(B.recreate,'한꺼번에 내리고 새로 띄우기');
-  document.getElementById('hangnote').textContent=`멈춘 서버는 실패가 없어도 기다림이 생깁니다. 그 서버로 이미 간 요청은 교체될 때까지 붙잡혀 있다가 다른 서버에서 처리되고, 가장 오래 기다린 요청은 ${t(B.hang.worstMs/1000)}였습니다.`;
-  const rows=[['kill1','서버 1대를 죽인 뒤 다시 4대가 될 때까지'],['kill3','3대를 동시에 죽인 뒤 다시 4대가 될 때까지'],['hang','멈춘 서버를 찾아 교체할 때까지'],['crash','죽는 버전을 배포하고 되돌릴 때까지'],['errors','오류 40% 버전을 배포하고 되돌릴 때까지']];
-  document.getElementById('res').innerHTML=rows.map(([k,s])=>`<li><span>${s}</span><b>${t(B[k].median)}</b><small>${B[k].trials}번의 중앙값, 가장 느릴 때 ${t(B[k].max)}. 요청 ${n(B[k].requests)}건 중 실패 ${n(B[k].failed)}건</small></li>`).join('');
+  const B=Object.fromEntries(window.BENCH.map(b=>[b.key,b])),n=x=>x.toLocaleString('ko-KR'),t=x=>x<1?x.toFixed(2)+'초':x.toFixed(1)+'초';
+  const dots=k=>{let s='';for(let i=0;i<1000;i++){const bad=k&&(i*k)%1000<k&&i;s+=`<circle cx="${(i%50)*10+5}" cy="${Math.floor(i/50)*10+5}" r="${bad?4.6:2.8}" fill="${bad?'var(--red)':'var(--canal)'}"/>`}return s};
+  const box=(b,name)=>{const k=Math.round(b.failed/b.requests*1000);return`<div class="${b.failed?'bad':''}"><h3>${name}<b class="num">${n(b.failed)}건</b></h3><svg viewBox="0 0 500 200" role="img" aria-label="1,000건당 약 ${k}건 실패">${dots(k)}</svg><p class="num">${n(b.requests)}건 중 실패 ${n(b.failed)}건. 배포 한 번에 ${t(b.median)}</p></div>`};
+  document.getElementById('vs').innerHTML=box(B.rolling,'한 대씩 교체')+box(B.recreate,'한꺼번에 교체');
+  document.getElementById('hangnote').textContent=`멈춘 서버는 실패가 없어도 기다림이 생깁니다. 그 서버로 이미 간 요청은 교체될 때까지 붙잡혀 있다가 다른 서버에서 처리됩니다. 가장 오래 기다린 요청은 ${t(B.hang.worstMs/1000)}였습니다.`;
+  document.getElementById('res').innerHTML=[['kill1','서버 1대 죽이기','4대로 복구될 때까지'],['kill3','3대 동시에 죽이기','4대로 복구될 때까지'],['hang','서버 멈추기','찾아서 교체할 때까지'],['crash','죽는 버전 배포','되돌릴 때까지'],['errors','오류 40% 버전 배포','되돌릴 때까지']].map(([k,a,b])=>`<tr><th scope="row">${a}<small>${b}</small></th><td class="num">${t(B[k].median)}<small>최대 ${t(B[k].max)}</small></td><td class="num ${B[k].failed?'bad':''}">${n(B[k].failed)}건<small>${n(B[k].requests)}건 중</small></td></tr>`).join('');
 });
 </script>

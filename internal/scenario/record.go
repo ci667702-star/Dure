@@ -4,9 +4,11 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"slices"
 	"sync"
 	"time"
 
+	"github.com/ci667702-star/Dure/internal/engine"
 	"github.com/ci667702-star/Dure/internal/loadgen"
 )
 
@@ -97,6 +99,7 @@ func Record(out io.Writer) (*Recording, error) {
 		}
 	})
 
+	var hit []string // 이번 실험에서 고장 낸 인스턴스
 	chapter := func(key, name string, act func() error, version string, n int) error {
 		fmt.Fprintf(out, "%6.1f초  %s\n", at(time.Now()), name)
 		rec.Chapters = append(rec.Chapters, Chapter{at(time.Now()), key, name})
@@ -105,6 +108,12 @@ func Record(out io.Writer) (*Recording, error) {
 			return err
 		}
 		time.Sleep(300 * time.Millisecond)
+		// 멈춘 인스턴스는 두레가 알아채기 전까지 정상으로 보인다. 대수만 보면 교체되기도 전에 끝난 줄 안다.
+		if _, err := b.wait("고장 낸 인스턴스 교체", func(s engine.ServiceView) bool {
+			return !slices.ContainsFunc(s.Instances, func(i engine.InstanceView) bool { return slices.Contains(hit, i.ID) })
+		}); err != nil {
+			return err
+		}
 		if _, err := b.steady(version, n); err != nil {
 			return err
 		}
@@ -118,6 +127,7 @@ func Record(out io.Writer) (*Recording, error) {
 				return err
 			}
 			for _, i := range v.Services[0].Instances[:n] {
+				hit = append(hit, i.ID)
 				if err := f(i.ID); err != nil {
 					return err
 				}
