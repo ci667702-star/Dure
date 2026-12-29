@@ -176,7 +176,7 @@ function place(inst,now){
   for(const i of inst)seen.add(i.id);
   for(const[id,version]of died)if(!seen.has(id)){
     seen.add(id);
-    let s=slots.find(s=>!s.cur&&s.until<now);if(!s){s={until:0};slots.push(s)}
+    let s=slots.find(s=>!s.cur&&s.until<now)||slots.find(s=>!s.cur);if(!s){s={until:0};slots.push(s)}
     s.dead={id,version,phase:'dead'};s.until=now+DEAD_MS;
   }
   for(const i of inst){
