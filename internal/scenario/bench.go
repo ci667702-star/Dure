@@ -88,6 +88,7 @@ type Result struct {
 	Requests int       `json:"requests"`
 	Failed   int       `json:"failed"`
 	P99      float64   `json:"p99ms"`
+	Worst    float64   `json:"worstMs"` // 가장 오래 걸린 요청 하나
 }
 
 const (
@@ -124,8 +125,9 @@ func Bench(out io.Writer, trials int) ([]Result, error) {
 		}
 		x := load.Stop()
 		r.Requests, r.Failed, r.P99 = x.Sent, x.Failed, loadgen.Percentile(x.Latency, 0.99)
+		r.Worst = slices.Max(x.Latency)
 		r.Median, r.Max = loadgen.Percentile(r.Seconds, 0.5), slices.Max(r.Seconds)
-		fmt.Fprintf(out, "  중앙값 %.2f초, 최대 %.2f초, 요청 %d건 중 실패 %d건, p99 %.0fms\n", r.Median, r.Max, r.Requests, r.Failed, r.P99)
+		fmt.Fprintf(out, "  중앙값 %.2f초, 최대 %.2f초, 요청 %d건 중 실패 %d건, p99 %.0fms, 최악 %.0fms\n", r.Median, r.Max, r.Requests, r.Failed, r.P99, r.Worst)
 		results = append(results, r)
 		return nil
 	}

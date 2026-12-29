@@ -1,1 +1,335 @@
-<!doctype html><title>dure</title>
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>두레 미니 오케스트레이터</title>
+<meta name="claude:search" content="서버가 죽으면 되살리고 끊김 없이 배포하는 작은 오케스트레이터 '두레'의 관제 화면. 서버는 논 한 배미로, 요청은 물길로 보인다. 버튼으로 서버 죽이기, 멈추기, 배포, 자동 되돌리기를 골라 볼 수 있다. 미니 쿠버네티스, 무중단 배포 데모, DevOps 포트폴리오.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfaf4,#0c1a15);--ink:light-dark(#14231c,#eaf1e6);--soft:light-dark(#51635a,#a3b8ac);--line:light-dark(#d5dccb,#284438);
+--field:light-dark(#123f2f,#10362a);--onfield:#f3f6e6;--water:#7cc4dc;--soil:light-dark(#0c3024,#0a281e);
+--red:light-dark(#c9341a,#ff7a5c);--panel:light-dark(#eef0e1,#142a21)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:break-word}
+.in{max-width:1120px;margin:auto;padding-inline:max(16px,4vw)}
+h1{font-size:clamp(30px,6.4vw,50px);line-height:1.15;margin:0;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(23px,3.6vw,32px);line-height:1.25;margin:0 0 14px;text-wrap:balance}
+h3{font-size:18px;margin:0 0 4px}p{margin:0 0 12px;max-width:66ch}
+button{font:inherit;color:inherit;min-height:44px;cursor:pointer}
+:focus-visible{outline:3px solid var(--water);outline-offset:2px}
+[hidden]{display:none!important}.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--field);color:var(--onfield);padding-block:22px 0}
+header p{color:#c7d8c4;margin:10px 0 0}
+.name{font-weight:600;margin:0 0 6px;color:#c7d8c4}
+.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:18px}
+.nums div{border-top:1px solid #ffffff38;padding-top:8px}
+.nums b{display:block;font-size:clamp(22px,5vw,36px);line-height:1.1;font-variant-numeric:tabular-nums}
+.nums span{font-size:13px;color:#c7d8c4}
+.nums .bad b{color:#ffb09c}
+.svcs{display:flex;gap:8px;margin-top:14px}
+.svcs button{border:1px solid #ffffff55;background:none;border-radius:6px;padding:0 14px}.svcs [aria-pressed=true]{background:var(--onfield);color:#123f2f}
+#stage{position:relative;margin-top:18px;padding-bottom:20px}
+#flow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.gate{width:132px;margin:0 auto 20px;text-align:center;background:var(--water);color:#0b2f3d;border-radius:4px;font-weight:600;font-size:14px;line-height:34px;position:relative}
+#plots{display:grid;grid-template-columns:1fr 1fr;gap:12px 64px;position:relative}
+.plot{height:84px;border:0;border-radius:4px;padding:8px 10px;text-align:left;position:relative;overflow:hidden;background:var(--soil);color:#fff;display:block;width:100%;line-height:1.3}
+.plot.empty{background:none;box-shadow:inset 0 0 0 1px #ffffff1c;cursor:default}
+.plot b{position:relative;font-size:16px}.plot span{position:relative;display:block;font-size:13px}
+.plot i{position:absolute;inset:0;background:repeating-linear-gradient(90deg,#0000 0 9px,#ffffff2b 9px 11px);mask:repeating-linear-gradient(#000 0 7px,#0000 7px 13px)}
+.starting{background:#33708a}.starting i{opacity:.25}
+.ready{background:var(--c)}.unready{background:#77695a}.stopping,.gone{background:#41655a}.gone i{opacity:.3}.empty i{display:none}
+.dead{background:#6b4a35;animation:hit .35s}
+.dead i{background:linear-gradient(62deg,#0000 48%,#2e1b10 49% 51%,#0000 52%),linear-gradient(118deg,#0000 38%,#2e1b10 39% 41%,#0000 42%),linear-gradient(20deg,#0000 60%,#2e1b10 61% 62%,#0000 63%);background-size:170px 100%;background-repeat:no-repeat;background-position:right;mask:none}
+.bad.ready,.bad.stopping{background:#a5341d;opacity:1}
+@keyframes hit{0%{transform:translateX(-5px)}35%{transform:translateX(5px)}70%{transform:translateX(-3px)}}
+@media(max-width:480px){#plots{gap:10px 40px}.plot{padding:7px 8px}}
+</style>
+<header><div class="in">
+  <p class="name" id="kicker">두레 관제 화면</p>
+  <h1 id="title">연결하는 중</h1>
+  <p id="lead"></p>
+  <div class="svcs" id="svcs" hidden></div>
+  <div class="nums">
+    <div><b id="nTotal">0</b><span>처리한 요청</span></div>
+    <div id="boxFail"><b id="nFail">0</b><span>실패</span></div>
+    <div><b id="nReady">0/0</b><span>정상 서버</span></div>
+    <div><b id="nP95">0ms</b><span>응답 p95</span></div>
+  </div>
+  <div id="stage"><canvas id="flow"></canvas><div class="gate" id="gate">초당 0건</div><div id="plots"></div></div>
+</div></header>
+
+<style>
+.ctl{background:var(--panel);padding-block:18px 22px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.acts button{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:0 14px;font-weight:600}
+.acts button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.acts .hot{color:var(--red)}
+#say{min-height:5.6em}#say b{display:block;font-size:19px}#say p{margin:2px 0 0}#say em{font-style:normal;font-weight:600;display:block;margin-top:4px}
+.play{display:grid;grid-template-columns:auto auto 1fr;gap:8px;align-items:center;margin-top:10px}
+.play button{background:var(--ink);color:var(--bg);border:0;border-radius:6px;padding:0 16px;font-weight:600}
+.play #speed{background:none;color:var(--ink);border:1px solid var(--line)}
+input[type=range]{width:100%;height:44px;accent-color:light-dark(#1c7b98,#7cc4dc);margin:0}
+#chart{display:block;width:100%;height:110px;margin-top:10px}
+#chart text{font-size:13px;fill:var(--soft)}
+#sheet{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:14px;margin-bottom:14px}
+#sheet pre{overflow:auto;max-height:180px;font-size:13px;margin:8px 0}
+#err{color:var(--red);font-weight:600}
+.log{padding-block:26px}
+.log ol{list-style:none;margin:0;padding:0;font-size:15px}
+.log li{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.log time{color:var(--soft);font-variant-numeric:tabular-nums}
+.log .crash,.log .rollback,.log .fault,.log .killed,.log .unready,.log .warn{color:var(--red)}
+.log .recovered,.log .done{font-weight:600}
+</style>
+<div class="ctl"><div class="in">
+  <div class="acts" id="acts"></div>
+  <div id="sheet" hidden></div>
+  <p id="err" role="alert" hidden></p>
+  <div id="say" aria-live="polite"></div>
+  <div class="play" id="play" hidden>
+    <button id="toggle">일시정지</button><button id="speed">1배속</button>
+    <input type="range" id="seek" min="0" max="1" step="0.05" value="0" aria-label="재생 위치">
+  </div>
+  <svg id="chart" role="img" aria-label="시간에 따른 정상 서버 수와 실패한 요청"></svg>
+</div></div>
+<section class="in log"><h2>두레가 한 일</h2><ol id="log"></ol></section>
+<!--STORY-->
+<script>
+{
+const $=id=>document.getElementById(id), REC=window.REC, still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const num=n=>Math.round(n).toLocaleString('ko-KR');
+const names={starting:'시작하는 중',ready:'정상',unready:'응답 없음',stopping:'마무리하는 중',dead:'죽음',gone:'교체돼 내려감'};
+const crops=['#2f8a4e','#a8781a','#2a7f86','#7b8a24'];
+const color=v=>{const n=parseInt(String(v).replace(/\D/g,''))||1;return crops[(n-1)%crops.length]};
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+
+/* ---- 논: 인스턴스마다 자리를 정해 두고, 죽으면 같은 자리에서 되살아나게 한다 ---- */
+const DEAD_MS=900; // 실제 복구가 너무 빨라서, 죽은 모습을 최소 이만큼은 보여 준다
+let slots=[],drops=[],last={},open=null,died=new Map(),seen=new Set();
+function resetField(){slots=[];drops=[];last={};died.clear();seen.clear()}
+// 화면에 한 번도 못 나오고 죽은 서버도 있어서, 죽음은 사건 기록으로 판단한다
+function note(evs){for(const e of evs)if(e.kind==='crash')died.set(e.inst,(e.msg.match(/^\S+(?= 죽음)/)||['새 서버'])[0])}
+function place(inst,now){
+  const ids=new Set(inst.map(i=>i.id));
+  for(const s of slots)if(s.cur&&!ids.has(s.cur.id)){
+    s.dead={...s.cur,phase:died.has(s.cur.id)?'dead':'gone'};s.until=now+DEAD_MS;
+    s.cur=null;
+  }
+  for(const i of inst)seen.add(i.id);
+  for(const[id,version]of died)if(!seen.has(id)){
+    seen.add(id);
+    let s=slots.find(s=>!s.cur&&s.until<now);if(!s){s={until:0};slots.push(s)}
+    s.dead={id,version,phase:'dead'};s.until=now+DEAD_MS;
+  }
+  for(const i of inst){
+    let s=slots.find(s=>s.cur&&s.cur.id===i.id);
+    if(!s)s=slots.find(s=>!s.cur&&s.until>now)||slots.find(s=>!s.cur);
+    if(!s){s={until:0};slots.push(s)}
+    s.cur=i;
+  }
+  while(slots.length>6&&!slots.at(-1).cur&&slots.at(-1).until<now)slots.pop();
+  while(slots.length<6||slots.length%2)slots.push({until:0});
+}
+function drawPlots(now){
+  const box=$('plots');
+  while(box.children.length<slots.length){
+    const b=el('button','plot'),n=box.children.length;
+    b.append(el('i'),el('b'),el('span'),el('span'));b.id='plot'+n;
+    b.onclick=()=>{const s=slots[n];if(s?.cur&&!REC){open=s.cur.id;sheet()}};
+    box.append(b);
+  }
+  while(box.children.length>slots.length)box.lastChild.remove();
+  slots.forEach((s,n)=>{
+    const b=box.children[n],dead=s.until>now,i=dead?s.dead:s.cur,ph=i?.phase;
+    const cls='plot '+(i?ph+(i.bad?' bad':''):'empty');
+    if(b.className!==cls)b.className=cls;
+    b.tabIndex=i&&!REC?0:-1;b.style.setProperty('--c',i?color(i.version):'');
+    const t=i?[i.version+(i.bad?' 불량':''),names[ph],dead?i.id.split('-').pop():num(i.total)+'건 처리']:['','',''];
+    [1,2,3].forEach((k,j)=>{if(b.children[k].textContent!==t[j])b.children[k].textContent=t[j]});
+  });
+}
+
+/* ---- 물길: 실제로 처리된 요청 수만큼 물방울을 흘린다 ---- */
+const cv=$('flow'),cx=cv.getContext('2d');let geo=null;
+function measure(){
+  const r=$('stage').getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);
+  if(cv.width!==Math.round(r.width*d)||cv.height!==Math.round(r.height*d)){cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d)}
+  cx.setTransform(d,0,0,d,0,0);
+  const g=$('gate').getBoundingClientRect(),x=g.left+g.width/2-r.left;
+  geo={w:r.width,h:r.height,x,y:g.bottom-r.top,p:[...$('plots').children].map((b,n)=>{const q=b.getBoundingClientRect();return{y:q.top+q.height/2-r.top,x:n%2?q.left-r.left:q.right-r.left}})};
+}
+function spill(inst,span){
+  for(const i of inst){
+    const p=last[i.id]||{total:i.total,errors:i.errors},n=slots.findIndex(s=>s.cur&&s.cur.id===i.id);
+    const add=Math.min(i.total-p.total,40),bad=i.errors-p.errors;
+    if(!still&&drops.length<400)for(let k=0;k<add;k++)drops.push({n,t:-Math.random()*span,bad:k<bad,o:Math.random()*8-4});
+    last[i.id]={total:i.total,errors:i.errors};
+  }
+}
+function drawFlow(dt,now){
+  if(!geo)return;
+  cx.clearRect(0,0,geo.w,geo.h);cx.lineCap='butt';
+  const on=slots.map((s,n)=>s.cur&&s.cur.phase==='ready'&&!(s.until>now)&&geo.p[n]?n:-1).filter(n=>n>=0);
+  const bed=(c,w)=>{cx.strokeStyle=c;cx.lineWidth=w};
+  bed('#0a2a20',16);cx.beginPath();cx.moveTo(geo.x,geo.y);cx.lineTo(geo.x,(geo.p.at(-1)?.y||geo.y)+8);cx.stroke();
+  for(const p of geo.p){cx.lineWidth=10;cx.beginPath();cx.moveTo(geo.x,p.y);cx.lineTo(p.x,p.y);cx.stroke()}
+  if(on.length){
+    bed('#3b88a6',11);cx.beginPath();cx.moveTo(geo.x,geo.y);cx.lineTo(geo.x,Math.max(...on.map(n=>geo.p[n].y))+5);cx.stroke();
+    cx.lineWidth=7;for(const n of on){cx.beginPath();cx.moveTo(geo.x,geo.p[n].y);cx.lineTo(geo.p[n].x,geo.p[n].y);cx.stroke()}
+  }
+  drops=drops.filter(d=>{
+    d.t+=dt;if(d.t<0)return true;
+    const p=geo.p[d.n];if(!p||!on.includes(d.n)&&!d.bad)return false;
+    const a=p.y-geo.y,b=Math.abs(p.x-geo.x),go=d.t*(a+b)/.75;
+    if(go>a+b)return false;
+    const x=go<a?geo.x+d.o:geo.x+Math.sign(p.x-geo.x)*(go-a),y=go<a?geo.y+go:p.y+d.o*.4;
+    cx.fillStyle=d.bad?'#ff6a48':'#e4f7ff';cx.beginPath();cx.arc(x,y,d.bad?3.6:2,0,7);cx.fill();
+    return true;
+  });
+}
+
+/* ---- 숫자, 기록, 그래프 ---- */
+let hist=[];
+function show(f,span,now){
+  place(f.inst,now);spill(f.inst,span);
+  const ready=f.inst.filter(i=>i.phase==='ready'&&!i.bad).length;
+  $('nTotal').textContent=num(f.total);$('nFail').textContent=num(f.fail);$('boxFail').className=f.fail?'bad':'';
+  $('nReady').textContent=ready+'/'+f.want;$('nP95').textContent=num(f.p95)+'ms';
+  $('gate').textContent='초당 '+num(f.rps)+'건';
+}
+function log(list){
+  $('log').replaceChildren(...list.slice(-12).reverse().map(e=>{const li=el('li',e.kind);li.append(el('time','',e.at),el('span','',e.msg));return li}));
+}
+function chart(cur){
+  const s=$('chart'),W=s.clientWidth,H=110,L=26,B=88;if(!hist.length||!W)return;
+  const a=hist[0].t,z=REC?REC.frames.at(-1).t:Math.max(hist.at(-1).t,a+20),top=Math.max(...hist.map(h=>Math.max(h.n,h.want)),4)+1;
+  const X=t=>L+(W-L-6)*(t-a)/(z-a),Y=n=>B-(B-14)*n/top;
+  let d='M'+X(a)+' '+B,w='',bars='';
+  hist.forEach((h,i)=>{const x=X(h.t).toFixed(1);d+='V'+Y(h.n).toFixed(1)+'H'+(i+1<hist.length?X(hist[i+1].t):X(h.t)).toFixed(1);w+=(i?'V':'M'+x+' ')+Y(h.want).toFixed(1)+'H'+(i+1<hist.length?X(hist[i+1].t):X(h.t)).toFixed(1);
+    if(h.bad>0)bars+=`<rect x="${x}" y="${B-Math.min(60,10+h.bad*5)}" width="4" height="${Math.min(60,10+h.bad*5)}" fill="var(--red)"/>`});
+  s.innerHTML=`<path d="${d}V${B}Z" fill="light-dark(#9cc9a4,#2c6a48)"/><path d="${w}" fill="none" stroke="var(--ink)" stroke-dasharray="3 4"/>${bars}
+  <path d="M${L} ${B}H${W-6}" stroke="var(--soft)"/><text x="0" y="${Y(4)+5}">4대</text><text x="0" y="${B+4}">0</text>
+  <text x="${L}" y="107">녹색 정상 서버, 점선 목표, 빨강 실패</text>${cur!=null?`<path d="M${X(cur)} 6V${B}" stroke="var(--ink)" stroke-width="2"/>`:''}`;
+}
+const inst=a=>({id:a[0],version:a[1],phase:a[2],inflight:a[3],total:a[4],errors:a[5],bad:a[6]});
+
+let wall=performance.now(),paint=()=>{};
+function loop(now){
+  const dt=Math.min((now-wall)/1000,.25);wall=now;
+  const flow=paint(dt,now);drawPlots(now);measure();drawFlow(flow??dt,now);
+  requestAnimationFrame(loop);
+}
+
+if(REC){
+  /* ==== 기록 재생 ==== */
+  const about={
+    kill1:'가장 강한 종료(kill -9)로 예고 없이 죽입니다. 처리 중이던 요청은 다른 서버가 이어받고, 같은 자리에 새 서버가 뜹니다.',
+    kill3:'4대 중 3대가 같은 순간에 사라집니다. 남은 1대가 요청을 받아 내는 동안 3대를 한꺼번에 다시 띄웁니다.',
+    hang:'프로세스는 살아 있는데 응답이 없는 상태입니다. 죽은 것보다 알아채기 어려워서, 헬스체크가 3번 연속 실패하면 물길을 끊고 6번이면 교체합니다.',
+    rolling:'새 버전을 1대 띄워 1.5초 지켜보고, 문제가 없을 때만 예전 서버를 1대 내립니다. 이것을 4번 되풀이합니다.',
+    crash:'시작하자마자 죽는 버전입니다. 3번 죽으면 불량으로 보고 배포를 멈춥니다. 예전 서버는 한 대도 내리지 않았습니다.',
+    errors:'헬스체크는 통과하지만 요청의 40%가 실패하는 버전입니다. 실제 요청 20건을 보고 불량으로 판정해 되돌립니다. 이 판정에 쓰인 요청 일부는 실패합니다.',
+    scale:'목표를 8대로 바꾸면 모자란 4대를 한꺼번에 띄웁니다.'};
+  const F=REC.frames,E=REC.events,C=REC.chapters,end=F.at(-1).t,sum=F[0];
+  hist=F.map((f,i)=>({t:f.t,want:f.want,n:f.inst.filter(a=>a[2]==='ready'&&!a[6]).length,bad:i?f.fail-F[i-1].fail:0}));
+  let t=C[0].t,k=-1,playing=true,speed=1;
+  $('kicker').textContent='두레, 직접 만든 미니 오케스트레이터';
+  $('title').textContent='서버가 죽어도 요청은 끊기지 않습니다';
+  $('lead').textContent='논 한 배미가 서버 한 대, 물방울이 요청입니다. 실제 프로세스를 띄우고 죽이며 남긴 '+Math.round(end)+'초짜리 기록을 재생합니다.';
+  $('play').hidden=false;$('seek').max=end;
+  C.forEach((c,i)=>{const b=el('button','',c.name);b.id='ch-'+c.key;b.onclick=()=>{seek(c.t);play(true)};$('acts').append(b)});
+  const play=v=>{playing=v;$('toggle').textContent=v?'일시정지':t>=end?'처음부터':'재생'};
+  function seek(x){t=x;k=-1;resetField();let i=F.findLastIndex(f=>f.t<=x);if(i<0)i=0;k=i;const f={...F[i],inst:F[i].inst.map(inst)};f.inst.forEach(a=>last[a.id]={total:a.total,errors:a.errors});show(f,.2,performance.now());side()}
+  let said='';
+  function side(){
+    const i=Math.max(0,C.findLastIndex(c=>c.t<=t+.001)),c=C[i],stop=C[i+1]?.t??1e9;
+    const res=E.filter(e=>e.t>=c.t&&e.t<=t&&e.t<stop&&(e.kind==='recovered'||e.kind==='done')).at(-1),key=c.key+(res?.t||'');
+    if(key!==said){said=key;$('say').replaceChildren(el('b','',c.name),el('p','',about[c.key]),...(res?[el('em','','결과: '+res.msg.trim())]:[]));
+      C.forEach((x,j)=>$('ch-'+x.key).setAttribute('aria-pressed',j===i))}
+    log(E.filter(e=>e.t<=t).map(e=>({kind:e.kind,msg:e.msg.trim(),at:e.t.toFixed(1)+'초'})));
+    $('seek').value=t;chart(t);
+  }
+  $('toggle').onclick=()=>{if(!playing&&t>=end)seek(C[0].t);play(!playing)};
+  $('speed').onclick=()=>{speed=speed===1?.5:speed===.5?2:1;$('speed').textContent=speed+'배속'};
+  $('seek').oninput=e=>{const x=+e.target.value;play(false);seek(x)};
+  let acc=0;
+  paint=(dt,now)=>{
+    if(!playing)return 0;
+    t=Math.min(end,t+dt*speed);
+    let moved=false;
+    while(k+1<F.length&&F[k+1].t<=t){k++;note(E.filter(e=>e.t<=F[k].t&&e.t>(F[k-1]?.t??-1)));show({...F[k],inst:F[k].inst.map(inst)},.2,now);moved=true}
+    if(moved)side();
+    if(t>=end)play(false);
+    return dt*speed;
+  };
+  if(still)playing=false;
+  seek(t);play(playing);
+}else{
+  /* ==== 실시간 ==== */
+  let view=null,pick=null,events=[],demo=false;
+  $('title').textContent='두레 관제';
+  const post=async(path,body)=>{
+    $('err').hidden=true;
+    try{const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+      if(!r.ok)throw Error((await r.json()).error)}catch(e){$('err').textContent=e.message;$('err').hidden=false}
+  };
+  const svc=()=>view?.services.find(s=>s.name===pick);
+  const alive=n=>svc().instances.filter(i=>i.phase==='ready').slice(0,n);
+  const nextVer=()=>'v'+(1+Math.max(0,...events.map(e=>e.msg.match(/→ v(\d+) 배포/)).filter(Boolean).map(m=>+m[1]),parseInt(svc().version.slice(1))||0));
+  const act=(name,f,hot)=>{const b=el('button',hot?'hot':'',name);b.id='act'+$('acts').children.length;b.onclick=()=>svc()&&f(svc());$('acts').append(b)};
+  function buttons(){
+    $('acts').replaceChildren();
+    act('1대 늘리기',s=>post(`/api/services/${s.name}/scale`,{replicas:s.replicas+1}));
+    act('1대 줄이기',s=>post(`/api/services/${s.name}/scale`,{replicas:Math.max(0,s.replicas-1)}));
+    act('배포 되돌리기',s=>post(`/api/services/${s.name}/rollback`));
+    if(!demo)return;
+    act('1대 죽이기',()=>alive(1).forEach(i=>post(`/api/instances/${i.id}/kill`)),1);
+    act('3대 죽이기',()=>alive(3).forEach(i=>post(`/api/instances/${i.id}/kill`)),1);
+    act('1대 멈추기',()=>alive(1).forEach(i=>post(`/api/instances/${i.id}/pause`)),1);
+    act('새 버전 배포',s=>post(`/api/services/${s.name}/deploy`,{version:nextVer(),env:{}}));
+    for(const[n,v]of[['죽는 버전 배포','crash'],['응답 없는 버전 배포','hang'],['오류 내는 버전 배포','errors']])act(n,s=>post(`/api/services/${s.name}/deploy`,{version:nextVer(),env:{FAULT:v}}),1);
+  }
+  window.sheet=async()=>{
+    const i=svc()?.instances.find(i=>i.id===open),box=$('sheet');box.hidden=!i;if(!i)return;
+    const pre=el('pre','','로그를 읽는 중'),row=el('div','acts');
+    for(const[n,f]of[['죽이기 (kill -9)',()=>post(`/api/instances/${i.id}/kill`)],['멈추기',()=>post(`/api/instances/${i.id}/pause`)],['닫기',()=>{}]]){const b=el('button',n==='닫기'?'':'hot',n);b.onclick=()=>{f();open=null;box.hidden=true};row.append(b)}
+    box.replaceChildren(el('b','',`${i.id}, pid ${i.pid}, ${i.addr}`),pre,row);
+    try{const r=await(await fetch(`/api/instances/${i.id}/logs`)).json();pre.textContent=(r.lines||[]).join('\n')||'출력이 없습니다'}catch{pre.textContent='로그를 읽지 못했습니다'}
+  };
+  fetch('/api/info').then(r=>r.json()).then(i=>{demo=i.demo;buttons()}).catch(buttons);
+  let prev=0;
+  const es=new EventSource('/api/stream');
+  es.onerror=()=>{$('title').textContent='두레와 연결이 끊겼습니다';$('lead').textContent='다시 연결하는 중입니다.'};
+  es.onmessage=m=>{
+    view=JSON.parse(m.data);
+    if(view.events.length&&events.length&&view.events[0].seq<=events.at(-1).seq)events=events.filter(e=>e.seq<view.events[0].seq);
+    events=events.concat(view.events).slice(-300);
+    if(!svc()){pick=view.services[0]?.name;resetField();hist=[];prev=0}
+    const many=view.services.length>1;$('svcs').hidden=!many;
+    if(many)$('svcs').replaceChildren(...view.services.map(s=>{const b=el('button','',s.name);b.setAttribute('aria-pressed',s.name===pick);b.onclick=()=>{pick=s.name;resetField();hist=[];prev=0};return b}));
+    const s=svc();
+    if(!s){$('title').textContent='아직 서비스가 없습니다';$('lead').textContent='dure apply examples/web.json 으로 첫 서비스를 띄워 보세요.';place([],performance.now());return}
+    const state={steady:'안정',progressing:'배포하는 중',rollingback:'되돌리는 중'}[s.phase];
+    $('title').textContent=`${s.name} ${s.version}, ${state}`;
+    $('lead').textContent=s.reason?'마지막 되돌리기 이유: '+s.reason:'논 한 배미가 서버 한 대, 물방울이 요청입니다. 논을 누르면 로그를 볼 수 있습니다.';
+    note(view.events.filter(e=>e.service===pick&&Date.parse(view.at)-Date.parse(e.at)<1500));
+    show({want:s.replicas,rps:s.rps,p95:s.p95,total:s.total,fail:s.failed,inst:s.instances},.2,performance.now());
+    hist.push({t:Date.parse(view.at)/1000,want:s.replicas,n:s.instances.filter(i=>i.phase==='ready'&&!i.bad).length,bad:prev?s.failed-prev:0});prev=s.failed;
+    hist=hist.slice(-300);chart();
+    log(events.filter(e=>e.service===pick).map(e=>({kind:e.kind,msg:e.msg.trim(),at:new Date(e.at).toLocaleTimeString('ko-KR',{hour12:false})})));
+  };
+}
+place(slots.filter(s=>s.cur).map(s=>s.cur),performance.now());
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

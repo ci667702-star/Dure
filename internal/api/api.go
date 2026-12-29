@@ -20,11 +20,15 @@ import (
 var dashboard []byte
 
 // Handler는 API와 화면을 제공한다.
-func Handler(e *engine.Engine) http.Handler {
+// demo는 화면에 고장 내기 버튼을 보일지 정한다.
+func Handler(e *engine.Engine, demo bool) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = w.Write(dashboard)
+	})
+	mux.HandleFunc("GET /api/info", func(w http.ResponseWriter, _ *http.Request) {
+		reply(w, map[string]bool{"demo": demo}, nil)
 	})
 	mux.HandleFunc("GET /api/state", func(w http.ResponseWriter, _ *http.Request) {
 		v, err := e.View(0)

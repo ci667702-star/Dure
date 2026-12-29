@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/ci667702-star/Dure/internal/api"
+	"github.com/ci667702-star/Dure/internal/core"
 	"github.com/ci667702-star/Dure/internal/demoapp"
 	"github.com/ci667702-star/Dure/internal/engine"
 	"github.com/ci667702-star/Dure/internal/loadgen"
@@ -66,7 +67,7 @@ func run(args []string) error {
 	cmd, args := args[0], args[1:]
 	need := func(n int) error {
 		if len(args) < n {
-			return fmt.Errorf("인자가 부족합니다\n\n%s", usage)
+			return errors.New("인자가 부족합니다. 사용법은 dure help")
 		}
 		return nil
 	}
@@ -141,7 +142,7 @@ func run(args []string) error {
 		fmt.Print(usage)
 		return nil
 	}
-	return fmt.Errorf("모르는 명령입니다: %s\n\n%s", cmd, usage)
+	return fmt.Errorf("모르는 명령입니다: %s. 사용법은 dure help", cmd)
 }
 
 func cut(s string) (k, v string, ok bool) {
@@ -181,7 +182,7 @@ func serve(demo bool, args []string) error {
 	if err != nil {
 		return err
 	}
-	apiSrv := &http.Server{Handler: api.Handler(e), ReadHeaderTimeout: 5 * time.Second}
+	apiSrv := &http.Server{Handler: api.Handler(e, demo), ReadHeaderTimeout: 5 * time.Second}
 	proxySrv := &http.Server{Handler: e.Proxy, ReadHeaderTimeout: 5 * time.Second}
 	errc := make(chan error, 2)
 	go func() { errc <- apiSrv.Serve(al) }()
@@ -194,6 +195,13 @@ func serve(demo bool, args []string) error {
 		if err := e.Apply(scenario.DemoSpec(4)); err != nil {
 			e.Close()
 			return err
+		}
+		// 첫 인스턴스가 준비된 뒤에 부하를 건다. 먼저 걸면 받을 곳이 없어 실패부터 쌓인다.
+		for range 100 {
+			if v, err := e.View(0); err != nil || v.Services[0].Phase == core.Steady {
+				break
+			}
+			time.Sleep(50 * time.Millisecond)
 		}
 		load := loadgen.Start("http://"+pl.Addr().String()+"/s/web/", max(1, *rps))
 		defer load.Stop()
