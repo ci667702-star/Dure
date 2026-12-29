@@ -21,7 +21,9 @@ type Proxy struct {
 	base  http.RoundTripper
 }
 
-const maxAttempts = 3
+// 앱에 요청이 전달된 시도의 한계. 전달조차 안 된 시도는 세지 않는다. 앱에 부담을 주지 않았고,
+// 여러 대가 한꺼번에 죽었을 때 죽은 곳만 골라 시도하다 포기하는 일을 막기 위해서다.
+const maxDelivered = 3
 
 type ctxKey struct{}
 
@@ -118,7 +120,7 @@ func (p *Proxy) RoundTrip(req *http.Request) (*http.Response, error) {
 		defer body.ReadCloser.Close()
 	}
 	var lastErr error = errNoBackend
-	for range maxAttempts {
+	for delivered := 0; delivered < maxDelivered; {
 		b := pool.pick(tried)
 		if b == nil {
 			return nil, lastErr
@@ -142,21 +144,25 @@ func (p *Proxy) RoundTrip(req *http.Request) (*http.Response, error) {
 		lastErr = err
 		b.suspect.Store(true)
 		pool.record(b, true)
-		if !retryable(req, body, err) {
+		undelivered := dialFailed(err)
+		if body != nil && body.used() || !undelivered && !repeatable(req, body) {
 			return nil, err
+		}
+		if !undelivered {
+			delivered++
 		}
 	}
 	return nil, lastErr
 }
 
-func retryable(req *http.Request, body *guardedBody, err error) bool {
-	if body != nil && body.used() {
-		return false // 본문을 이미 읽어 버려서 다시 보낼 수 없다
-	}
+// dialFailed는 연결조차 못 해서 요청이 전달되지 않은 것이 확실한지 본다.
+func dialFailed(err error) bool {
 	var op *net.OpError
-	if errors.As(err, &op) && op.Op == "dial" {
-		return true
-	}
+	return errors.As(err, &op) && op.Op == "dial"
+}
+
+// repeatable은 앱이 이미 처리했더라도 다시 보내도 되는 요청인지 본다.
+func repeatable(req *http.Request, body *guardedBody) bool {
 	switch req.Method {
 	case http.MethodGet, http.MethodHead, http.MethodOptions:
 		return body == nil

@@ -16,7 +16,9 @@ type Target struct {
 }
 
 type backend struct {
-	Target
+	ID, Addr string // 만든 뒤 바뀌지 않으므로 잠금 없이 읽어도 된다
+	Revision int
+	bad      atomic.Bool
 	inflight atomic.Int64
 	total    atomic.Int64
 	errors   atomic.Int64
@@ -45,10 +47,10 @@ func (p *Pool) Set(targets []Target) {
 	for _, t := range targets {
 		b := p.known[t.ID]
 		if b == nil {
-			b = &backend{}
+			b = &backend{ID: t.ID, Addr: t.Addr, Revision: t.Revision}
 			p.known[t.ID] = b
 		}
-		b.Target = t
+		b.bad.Store(t.Bad)
 		live = append(live, b)
 	}
 	p.live = live
@@ -105,7 +107,7 @@ func (p *Pool) pick(tried map[string]bool) *backend {
 		case tried[b.ID]:
 		case b.suspect.Load():
 			tiers[2] = append(tiers[2], b)
-		case b.Bad:
+		case b.bad.Load():
 			tiers[1] = append(tiers[1], b)
 		default:
 			tiers[0] = append(tiers[0], b)

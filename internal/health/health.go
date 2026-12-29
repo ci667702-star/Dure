@@ -16,20 +16,28 @@ var client = &http.Client{
 	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 }
 
+const eager = 25 * time.Millisecond
+
 // Watch는 ctx가 끝날 때까지 확인을 되풀이하고 매번 결과를 report로 알린다.
+//
+// 처음 성공하기 전까지는 촘촘히 확인한다. 간격대로만 보면 앱이 20ms 만에 떠도
+// 다음 확인까지 요청을 못 받아서, 복구 시간이 앱이 아니라 확인 간격으로 정해진다.
 func Watch(ctx context.Context, addr string, h core.Health, report func(ok bool)) {
-	t := time.NewTicker(core.Ms(h.IntervalMs))
-	defer t.Stop()
+	interval := core.Ms(h.IntervalMs)
+	wait := min(eager, interval)
 	for {
 		ok := check(ctx, "http://"+addr+h.Path, core.Ms(h.TimeoutMs))
 		if ctx.Err() != nil {
 			return
 		}
 		report(ok)
+		if ok {
+			wait = interval
+		}
 		select {
 		case <-ctx.Done():
 			return
-		case <-t.C:
+		case <-time.After(wait):
 		}
 	}
 }

@@ -40,7 +40,8 @@ type Output struct {
 
 // Decide는 다음 행동을 정한다. 지키는 규칙은 두 가지다.
 //
-//  1. 전체 대수는 Replicas+MaxSurge를 넘지 않는다.
+//  1. 새로 띄울 때 전체 대수는 Replicas+MaxSurge를 넘지 않는다.
+//     내려가는 중인 것과, 마지막 수단으로 남겨 둔 불량 버전은 세지 않는다.
 //  2. 배포 중 믿을 수 있는 대수를 Replicas-MaxUnavailable 밑으로 스스로 떨어뜨리지 않는다.
 func Decide(in Input) Output {
 	var out Output
@@ -88,7 +89,35 @@ func Decide(in Input) Output {
 		}
 	}
 
-	// 1) 예전 리비전 줄이기. 쓸모없는 것부터 내린다.
+	// 1) 목표보다 많으면 줄이기. 준비 안 된 것, 그다음 가장 최근에 뜬 것부터.
+	// 반드시 예전 리비전 정리보다 먼저 한다. 순서가 바뀌면 곧 내릴 인스턴스를 믿고 예전 것까지
+	// 내려서 규칙 2가 깨진다(대수 줄이기와 배포가 겹칠 때. TestDecideInvariants가 찾아냈다).
+	if extra := len(cur) - in.Replicas; extra > 0 {
+		rank := func(i core.Instance) int {
+			switch {
+			case trusted(i):
+				return 2
+			case i.Phase == core.Ready:
+				return 1
+			}
+			return 0
+		}
+		sort.SliceStable(cur, func(a, b int) bool {
+			if ra, rb := rank(cur[a]), rank(cur[b]); ra != rb {
+				return ra < rb
+			}
+			return cur[a].Started.After(cur[b].Started)
+		})
+		for _, i := range cur[:extra] {
+			if trusted(i) {
+				out.Available--
+			}
+			drain(i, "대수 줄이기")
+		}
+		cur = cur[extra:]
+	}
+
+	// 2) 예전 리비전 줄이기. 쓸모없는 것부터 내린다.
 	sort.SliceStable(old, func(a, b int) bool { return !trusted(old[a]) && trusted(old[b]) })
 	floor := max(in.Replicas-in.Policy.MaxUnavailable, 0)
 	healthyLeft := out.Available > 0 || curReady > 0
@@ -104,28 +133,15 @@ func Decide(in Input) Output {
 		}
 	}
 
-	// 2) 목표보다 많으면 줄이기. 준비 안 된 것, 그다음 가장 최근에 뜬 것부터.
-	if extra := len(cur) - in.Replicas; extra > 0 {
-		sort.SliceStable(cur, func(a, b int) bool {
-			ra, rb := cur[a].Phase == core.Ready, cur[b].Phase == core.Ready
-			if ra != rb {
-				return !ra
-			}
-			return cur[a].Started.After(cur[b].Started)
-		})
-		for _, i := range cur[:extra] {
-			if trusted(i) {
-				out.Available--
-			}
-			drain(i, "대수 줄이기")
-		}
-		cur = cur[extra:]
-	}
-
 	// 3) 모자라면 띄우기. 내려가는 중인 것도 자리를 차지하지 않는다(요청을 더 받지 않으므로).
-	oldLeft := 0
+	// 불량 버전도 자리로 치지 않는다. 치면 "불량만 남았는데 자리가 없어 정상을 못 띄우는" 교착이 생긴다.
+	oldLeft, badLeft := 0, 0
 	for _, i := range old {
-		if !drained[i.ID] {
+		switch {
+		case drained[i.ID]:
+		case in.Bad[i.Revision]:
+			badLeft++
+		default:
 			oldLeft++
 		}
 	}
@@ -138,7 +154,7 @@ func Decide(in Input) Output {
 		out.Start = n
 	}
 
-	if oldLeft == 0 && len(cur) == in.Replicas {
+	if oldLeft+badLeft == 0 && len(cur) == in.Replicas {
 		out.Converged = true
 		for _, i := range cur {
 			out.Converged = out.Converged && trusted(i)
